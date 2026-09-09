@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { DocumentacionService, DocumentacionResponse } from '../services/documentacionService'
 import APIService from '../services/api'
@@ -10,10 +10,8 @@ import '../styles/Documentacion.css'
 
 interface FormState {
   rc_numero: string
-  rc_fecha_emision: string
   rc_fecha_vencimiento: string
   carnet_numero: string
-  carnet_fecha_emision: string
   carnet_fecha_vencimiento: string
 }
 
@@ -25,10 +23,8 @@ interface ClubSummary {
 
 const emptyForm: FormState = {
   rc_numero: '',
-  rc_fecha_emision: '',
   rc_fecha_vencimiento: '',
   carnet_numero: '',
-  carnet_fecha_emision: '',
   carnet_fecha_vencimiento: ''
 }
 
@@ -48,8 +44,6 @@ export default function ClubDocumentacion() {
   const [success, setSuccess] = useState<string | null>(null)
   const [doc, setDoc] = useState<DocumentacionResponse | null>(null)
   const [form, setForm] = useState<FormState>(emptyForm)
-  const [rcFile, setRcFile] = useState<File | null>(null)
-  const [carnetFile, setCarnetFile] = useState<File | null>(null)
   const [clubs, setClubs] = useState<ClubSummary[]>([])
   const [selectedClubId, setSelectedClubId] = useState<number | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
@@ -83,10 +77,8 @@ export default function ClubDocumentacion() {
       if (docResult && !(docResult instanceof Error)) {
         setForm({
           rc_numero: docResult.rc_numero || '',
-          rc_fecha_emision: toDateInput(docResult.rc_fecha_emision),
           rc_fecha_vencimiento: toDateInput(docResult.rc_fecha_vencimiento),
           carnet_numero: docResult.carnet_numero || '',
-          carnet_fecha_emision: toDateInput(docResult.carnet_fecha_emision),
           carnet_fecha_vencimiento: toDateInput(docResult.carnet_fecha_vencimiento)
         })
       }
@@ -102,6 +94,18 @@ export default function ClubDocumentacion() {
       setLoading(false)
     }
   }
+
+  const documentacionCompleta = useMemo(() => {
+    if (!doc) {
+      return false
+    }
+    return Boolean(
+      doc.rc_numero &&
+      doc.rc_fecha_vencimiento &&
+      doc.carnet_numero &&
+      doc.carnet_fecha_vencimiento
+    )
+  }, [doc])
 
   const selectedClub = useMemo(() => {
     if (!selectedClubId) {
@@ -119,7 +123,7 @@ export default function ClubDocumentacion() {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
-    
+
     try {
       setSaving(true)
       setError(null)
@@ -128,40 +132,17 @@ export default function ClubDocumentacion() {
       const payload = new FormData()
 
       if (form.rc_numero) payload.append('rc_numero', form.rc_numero)
-      if (form.rc_fecha_emision) payload.append('rc_fecha_emision', form.rc_fecha_emision)
       if (form.rc_fecha_vencimiento) payload.append('rc_fecha_vencimiento', form.rc_fecha_vencimiento)
       if (form.carnet_numero) payload.append('carnet_numero', form.carnet_numero)
-      if (form.carnet_fecha_emision) payload.append('carnet_fecha_emision', form.carnet_fecha_emision)
       if (form.carnet_fecha_vencimiento) payload.append('carnet_fecha_vencimiento', form.carnet_fecha_vencimiento)
-      if (rcFile) payload.append('rc_archivo', rcFile)
-      if (carnetFile) payload.append('carnet_archivo', carnetFile)
 
       const updated = await DocumentacionService.upsertMe(payload)
       setDoc(updated)
       setSuccess('Documentacion actualizada correctamente')
-      setRcFile(null)
-      setCarnetFile(null)
     } catch (err) {
       setError((err as Error).message || 'Error al guardar la documentacion')
     } finally {
       setSaving(false)
-    }
-  }
-
-  const handleDownload = async (type: 'rc' | 'carnet') => {
-    try {
-      const result = type === 'rc'
-        ? await DocumentacionService.downloadRc()
-        : await DocumentacionService.downloadMyCarnet()
-
-      const url = window.URL.createObjectURL(result.blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = result.filename
-      anchor.click()
-      window.URL.revokeObjectURL(url)
-    } catch (err) {
-      setError((err as Error).message || 'Error al descargar archivo')
     }
   }
 
@@ -190,11 +171,11 @@ export default function ClubDocumentacion() {
           <div className="documentacion-header">
             <div>
               <h1>Documentacion Reglamentaria</h1>
-              <p>Sube tu seguro RC y carnet de piloto. Esta documentacion es valida para todos los clubes.</p>
+              <p>Registra los datos de tu seguro y de tu numero de operador. Esta documentacion es valida para todos los clubes.</p>
             </div>
             <div className="documentacion-status">
-              <span className={`status-pill ${doc ? 'ok' : 'pending'}`}>
-                {doc ? 'Documentacion registrada' : 'Pendiente'}
+              <span className={`status-pill ${documentacionCompleta ? 'ok' : 'pending'}`}>
+                {documentacionCompleta ? 'Documentacion registrada' : 'No registrada'}
               </span>
             </div>
           </div>
@@ -237,16 +218,7 @@ export default function ClubDocumentacion() {
             <div className="documentacion-grid">
               <section className="doc-card">
                 <div className="doc-card-header">
-                  <h2>Seguro RC</h2>
-                  {doc?.rc_tiene_archivo && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => handleDownload('rc')}
-                    >
-                      Descargar
-                    </button>
-                  )}
+                  <h2>Seguro</h2>
                 </div>
 
                 <div className="form-group">
@@ -259,98 +231,57 @@ export default function ClubDocumentacion() {
                   />
                 </div>
 
-                <div className="form-row-2">
-                  <div className="form-group">
-                    <label>Fecha emision</label>
-                    <input
-                      type="date"
-                      value={form.rc_fecha_emision}
-                      onChange={(e) => handleChange('rc_fecha_emision', e.target.value)}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>Fecha vencimiento</label>
-                    <input
-                      type="date"
-                      value={form.rc_fecha_vencimiento}
-                      onChange={(e) => handleChange('rc_fecha_vencimiento', e.target.value)}
-                    />
-                  </div>
+                <div className="form-group">
+                  <label>Fecha de vencimiento</label>
+                  <input
+                    type="date"
+                    value={form.rc_fecha_vencimiento}
+                    onChange={(e) => handleChange('rc_fecha_vencimiento', e.target.value)}
+                  />
                 </div>
 
-                <div className="form-group">
-                  <label>Archivo RC (PDF o imagen)</label>
-                  <input
-                    type="file"
-                    accept=".pdf,image/*"
-                    onChange={(e) => setRcFile(e.target.files?.[0] || null)}
-                  />
-                  {doc?.rc_archivo_nombre && (
-                    <span className="file-hint">Actual: {doc.rc_archivo_nombre}</span>
-                  )}
-                  {rcFile && (
-                    <span className="file-hint">Nuevo: {rcFile.name}</span>
-                  )}
-                </div>
+                <p className="file-hint">
+                  Empresa de seguro recomendada:{' '}
+                  <a href="https://www.coverdrone.com/" target="_blank" rel="noopener noreferrer">
+                    coverdrone.com
+                  </a>
+                </p>
               </section>
 
               <section className="doc-card">
                 <div className="doc-card-header">
-                  <h2>Carnet de piloto</h2>
-                  {doc?.carnet_tiene_archivo && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => handleDownload('carnet')}
-                    >
-                      Descargar
-                    </button>
-                  )}
+                  <h2>Numero de Operador</h2>
                 </div>
 
                 <div className="form-group">
-                  <label>Numero de carnet</label>
+                  <label>Numero de Operador</label>
                   <input
                     type="text"
                     value={form.carnet_numero}
                     onChange={(e) => handleChange('carnet_numero', e.target.value)}
-                    placeholder="Ej: PIL-987654"
+                    placeholder="Ej: ESP-OP-XXXXXXXX"
                   />
-                </div>
-
-                <div className="form-row-2">
-                  <div className="form-group">
-                    <label>Fecha emision</label>
-                    <input
-                      type="date"
-                      value={form.carnet_fecha_emision}
-                      onChange={(e) => handleChange('carnet_fecha_emision', e.target.value)}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>Fecha vencimiento</label>
-                    <input
-                      type="date"
-                      value={form.carnet_fecha_vencimiento}
-                      onChange={(e) => handleChange('carnet_fecha_vencimiento', e.target.value)}
-                    />
-                  </div>
                 </div>
 
                 <div className="form-group">
-                  <label>Archivo carnet (PDF o imagen)</label>
+                  <label>Fecha de vencimiento</label>
                   <input
-                    type="file"
-                    accept=".pdf,image/*"
-                    onChange={(e) => setCarnetFile(e.target.files?.[0] || null)}
+                    type="date"
+                    value={form.carnet_fecha_vencimiento}
+                    onChange={(e) => handleChange('carnet_fecha_vencimiento', e.target.value)}
                   />
-                  {doc?.carnet_archivo_nombre && (
-                    <span className="file-hint">Actual: {doc.carnet_archivo_nombre}</span>
-                  )}
-                  {carnetFile && (
-                    <span className="file-hint">Nuevo: {carnetFile.name}</span>
-                  )}
                 </div>
+
+                <p className="file-hint">
+                  Registro de operadores UAS:{' '}
+                  <a
+                    href="https://sede.seguridadaerea.gob.es/sede-aesa/catalogo-de-procedimientos/registro-de-operadores-de-uas"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    sede.seguridadaerea.gob.es
+                  </a>
+                </p>
               </section>
             </div>
 

@@ -92,11 +92,11 @@ export default function Inicio() {
           </div>
           {sinSenal && <p className="warn"><WifiOff size={20} />Sin conexión: los canales pueden no estar al día.</p>}
           {!panel ? !sinSenal && <Huesos n={2} /> : <>
-            {mio ? <Link className="row" to={`${base}/canales`}><span className={`disc${mio.volando ? ' fly' : ''}`}>{mi?.label ?? mio.canal}</span><span className="t"><b>Tu canal</b><span className="mute sm num">{mi?.freq ? `${mi.freq} MHz` : 'Fuera de tus gafas'}{conmigo && `, con ${conmigo}`}</span></span><span className="e"><b className={mio.volando ? 'pinkt' : ''}>{mio.volando ? 'En vuelo' : 'En tierra'}</b></span></Link>
+            {mio ? <Link className="row" to={`${base}/canales`}><span className={`disc${mio.volando ? ' fly' : ''}`}>{mi?.label ?? mio.canal}</span><span className="t"><b>Tu canal</b><span className="mute sm num">{mi?.freq ? `${mi.freq} MHz` : 'Fuera de tus gafas'}{conmigo && `, con ${conmigo}`}</span></span><span className="e"><b className={mio.volando ? 'flyt' : ''}>{mio.volando ? 'En vuelo' : 'En tierra'}</b></span></Link>
               : <Link className="row" to={`${base}/canales`}><span className="disc off"><Plus size={20} /></span><span className="t"><b>Sin canal asignado</b><span className="mute sm">Entra en uno antes de volar</span></span></Link>}
             {otros.map(s => {
               const v = s.usuarios.find(u => u.en_vuelo), resto = s.usuarios.filter(u => u !== v).map(u => u.nombre).join(', ')
-              return <Link className="row" key={s.key} to={`${base}/canales`}><span className={`disc ${v ? 'fly' : 'off'}`} style={{ fontSize: (s.label?.length ?? 0) > 3 ? 11 : 14 }}>{s.label ?? s.canalNumero}</span><span className="t"><b>{v?.nombre ?? resto}</b><span className="mute sm num">{s.freq ? `${s.freq} MHz` : 'Fuera de tus gafas'}{v && resto && `, con ${resto}`}</span></span><span className="e"><b className={v ? 'pinkt' : ''}>{v ? 'En vuelo' : 'En tierra'}</b></span></Link>
+              return <Link className="row" key={s.key} to={`${base}/canales`}><span className={`disc ${v ? 'fly' : 'off'}`} style={{ fontSize: (s.label?.length ?? 0) > 3 ? 11 : 14 }}>{s.label ?? s.canalNumero}</span><span className="t"><b>{v?.nombre ?? resto}</b><span className="mute sm num">{s.freq ? `${s.freq} MHz` : 'Fuera de tus gafas'}{v && resto && `, con ${resto}`}</span></span><span className="e"><b className={v ? 'flyt' : ''}>{v ? 'En vuelo' : 'En tierra'}</b></span></Link>
             })}
             <div className="foot"><Link className="more" style={{ paddingTop: 12 }} to={`${base}/canales`}>{libres} canales libres</Link><span className="sm mute">{enAire} en el aire</span></div>
           </>}

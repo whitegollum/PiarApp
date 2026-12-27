@@ -54,9 +54,9 @@ export function PanelCanales({ panel, sinSenal, mio, esYo, retrato, extra, entra
       <div className="list d2">{slots.map(s => {
         const dentro = s === mi
         return <div className="item" key={s.key}>
-          <span className="thumb" style={{ background: `var(--${s.enVuelo ? 'pink' : 'card'})`, color: s.enVuelo ? '#2a0618' : undefined, fontSize: (s.label?.length ?? 0) > 4 ? 16 : 21 }}>{s.label ?? '–'}</span>
+          <span className="thumb" style={{ background: `var(--${s.enVuelo ? 'fly' : 'card'})`, color: s.enVuelo ? '#2b1d00' : undefined, fontSize: (s.label?.length ?? 0) > 4 ? 16 : 21 }}>{s.label ?? '–'}</span>
           <span className="t"><h3 className="num">{s.freq ? `${s.freq} MHz` : 'No disponible'}</h3>
-            {s.usuarios.length ? s.usuarios.map((u, i) => <p key={i}>{esYo(u, s.canalNumero) ? 'Tú' : u.nombre}{u.es_invitado && !esYo(u, s.canalNumero) && ' (invitado)'}{u.en_vuelo && <span className="pinkt"> en vuelo</span>}</p>)
+            {s.usuarios.length ? s.usuarios.map((u, i) => <p key={i}>{esYo(u, s.canalNumero) ? 'Tú' : u.nombre}{u.es_invitado && !esYo(u, s.canalNumero) && ' (invitado)'}{u.en_vuelo && <span className="flyt"> en vuelo</span>}</p>)
               : <p>{s.label ? 'Libre' : 'Tus gafas no usan este canal'}</p>}</span>
           {dentro ? <span className="tag mintb">Tu canal</span> : s.label && <button type="button" className="btn" disabled={ocupado || !!mio?.volando} onClick={con(async () => { await entrar(s.canalNumero, s.subCanal); window.scrollTo({ top: 0, behavior: 'smooth' }) })}>Entrar</button>}
         </div>

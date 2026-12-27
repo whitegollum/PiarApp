@@ -27,7 +27,7 @@ export default function Perfil() {
   return <div className="cols stack">
     <section className="card"><Head t="Tu perfil" />
       {alertas.datos?.map(a => <Aviso key={a.id} ok={!esDeDocumentos(a)}>{a.titulo}{a.descripcion && <span className="sm" style={{ display: 'block', fontWeight: 500 }}>{a.descripcion}</span>}</Aviso>)}
-      <div className="acct"><div style={{ display: 'flex', gap: 12, alignItems: 'center' }}><Ava uid={yo.id} socioId={ficha?.tiene_foto ? ficha.id : undefined} /><div style={{ minWidth: 0 }}><b>{yo.nombre_completo}</b><div className="sm txt" style={{ color: '#e2dcff' }}>{yo.email}</div></div></div>
+      <div className="acct"><div style={{ display: 'flex', gap: 12, alignItems: 'center' }}><Ava uid={yo.id} socioId={ficha?.tiene_foto ? ficha.id : undefined} /><div style={{ minWidth: 0 }}><b>{yo.nombre_completo}</b><div className="sm txt" style={{ color: '#f3d3df' }}>{yo.email}</div></div></div>
         <div className="rail">
           {club && socios.datos && <button type="button" className="mini" onClick={() => setHoja('ficha')}><IdCard size={20} />Ficha y foto</button>}
           <Link className="mini" to={club ? `/clubes/${club}/documentacion` : '/perfil/documentacion'}><FileText size={20} />Documentos</Link>

@@ -1,6 +1,6 @@
 # PiarApp v2
 
-Nuevo frontal de PiarApp con tema morado. Usa la misma API que `frontend/`, vive en su propia carpeta y se despliega en su propio contenedor. El diseño de partida está en `mockup/app.html`.
+Nuevo frontal de PiarApp con el rosa del logo. Usa la misma API que `frontend/`, vive en su propia carpeta y se despliega en su propio contenedor. El diseño de partida está en `mockup/app.html`, en su morado original.
 
 ## Probar en local
 

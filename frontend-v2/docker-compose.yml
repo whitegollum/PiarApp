@@ -1,0 +1,34 @@
+# PiarApp v2 en el servidor: un único contenedor, en un proyecto de Compose propio.
+# No toca los contenedores de docker-compose.yml: solo se conecta a su red para hablar con el backend.
+# Desde la raíz del repositorio:
+#   docker compose --env-file .env -f frontend-v2/docker-compose.yml up -d --build
+name: piarapp-v2
+
+services:
+  frontend-v2:
+    build:
+      context: .
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Falta GOOGLE_CLIENT_ID en .env, sin él no funciona el acceso con Google}
+        VITE_CLASSIC_URL: ${V2_CLASSIC_URL:-}
+    container_name: piar_frontend_v2
+    restart: unless-stopped
+    networks:
+      - piar
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.piarapp-v2.rule=Host(`${V2_HOST:-app2.cerdosvoladores.org}`)"
+      - "traefik.http.routers.piarapp-v2.entrypoints=websecure"
+      - "traefik.http.routers.piarapp-v2.tls=true"
+      - "traefik.http.routers.piarapp-v2.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.piarapp-v2.service=piarapp-v2"
+      - "traefik.http.services.piarapp-v2.loadbalancer.server.port=80"
+
+networks:
+  piar:
+    external: true
+    name: ${PIAR_NETWORK:-piarapp_piar-network}
+  proxy:
+    external: true

@@ -1,0 +1,58 @@
+export interface Usuario {
+  id: number; email: string; nombre_completo: string; es_superadmin?: boolean; email_verificado?: boolean
+  fecha_creacion?: string; notifications_enabled?: boolean; email_digest?: string
+}
+export interface Sesion { usuario: Usuario; tokens: { access_token: string; refresh_token: string } }
+export interface Persona { id: number; nombre_completo: string; email: string }
+export interface Club {
+  id: number; nombre: string; slug: string; descripcion?: string | null; logo_url?: string | null
+  color_primario?: string | null; color_secundario?: string | null; color_acento?: string | null
+  pais?: string | null; region?: string | null; latitud?: number | null; longitud?: number | null
+  email_contacto?: string | null; telefono?: string | null; sitio_web?: string | null; rtsp_url?: string | null
+  ayuda_documentacion_md?: string | null; fecha_creacion: string
+}
+export interface InvitacionPendiente { id: number; club_id: number; club?: { nombre: string }; rol: string; token: string; fecha_vencimiento: string }
+export interface Miembro { id: number; usuario_id: number; rol: string; estado: string; usuario?: Persona | null }
+export interface Socio {
+  id: number; club_id: number; usuario_id: number; nombre: string; email: string; telefono?: string | null
+  fecha_nacimiento?: string | null; direccion?: string | null; especialidades?: string[] | null; tiene_foto: boolean
+}
+export interface Noticia {
+  id: number; titulo: string; contenido: string; categoria?: string | null; imagen_url?: string | null; autor_id: number
+  autor?: Persona | null; estado: string; visible_para: string; permite_comentarios: boolean; comentarios_count?: number; fecha_creacion: string
+}
+export interface Comentario { id: number; autor_id: number; contenido: string; fecha_creacion: string; autor?: Persona | null }
+export interface Evento {
+  id: number; nombre: string; descripcion: string; tipo?: string | null; fecha_inicio: string; fecha_fin?: string | null
+  hora_inicio?: string | null; hora_fin?: string | null; ubicacion?: string | null; estado: string; aforo_maximo?: number | null
+  requisitos?: { notas?: string } | null; imagen_url?: string | null; inscritos_count: number
+}
+export interface Asistencia { id: number; usuario_id: number; estado: 'inscrito' | 'lista_espera' | 'cancelado'; usuario?: Persona | null }
+export interface Producto {
+  id: number; nombre: string; descripcion?: string | null; categoria?: string | null; url_afiliacion: string; codigo_afiliacion?: string | null
+  proveedor?: string | null; imagen_url?: string | null; precio_referencia?: string | null; activo: boolean; orden: number; destacado: boolean; clicks: number
+}
+export interface Tarea {
+  id: number; titulo: string; descripcion?: string | null; puntos: number; categoria?: string | null; prioridad: string; fecha_limite?: string | null
+  max_participantes?: number | null; estado: string; motivo_rechazo?: string | null; num_participantes: number
+  participantes: { id: number; usuario_id: number; puntos_otorgados: boolean; nombre_usuario?: string | null }[]
+}
+export interface PuestoRanking { usuario_id: number; nombre: string; puntos_totales: number; posicion: number }
+export interface Premio { id: number; nombre: string; descripcion?: string | null; posicion: number; nombre_usuario?: string | null; confirmado: boolean }
+export interface Periodo { id: number; nombre: string; fecha_inicio: string; fecha_fin: string; tipo: string; estado: string; premios: Premio[] }
+export interface Reciente { tipo: 'noticia' | 'evento' | 'producto'; id: number; titulo: string; fecha: string }
+export interface Codigo { codigo: string; descripcion?: string | null; fecha_creacion: string }
+export interface Documentacion {
+  rc_numero?: string | null; rc_fecha_vencimiento?: string | null; rc_tiene_archivo: boolean
+  carnet_numero?: string | null; carnet_fecha_vencimiento?: string | null; carnet_tiene_archivo: boolean
+}
+/** La API guarda aquí tanto alertas de documentos como avisos de puntos recibidos. */
+export interface Alerta { id: number; tipo: string; usuario_id: number; severidad: string; titulo: string; descripcion?: string | null; usuario?: { nombre: string } | null }
+export interface CanalUsuario { usuario_id: number; nombre: string; en_vuelo: boolean; es_invitado: boolean; sub_canal: string | null }
+export interface CanalEstado { canal_numero: number; usuarios: CanalUsuario[]; en_vuelo: boolean; piloto_volando: string | null }
+export interface CanalesPanel { canales: CanalEstado[] }
+export interface PanelInvitado extends CanalesPanel { mi_canal: number | null; mi_sub_canal: string | null; en_vuelo: boolean; mi_nombre: string }
+export interface SesionInvitado { token: string; club_id: number; nombre: string }
+export interface MensajeChat { id: number; role: 'user' | 'assistant' | 'tool'; content: string }
+export interface SesionChat { id: number; title: string | null; updated_at: string }
+export const esDeDocumentos = (a: Alerta) => a.tipo.startsWith('documento')

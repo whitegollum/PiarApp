@@ -1,0 +1,35 @@
+# PiarApp v2 para probar en local, con un backend y una base de datos propios y vacíos.
+# Desde la raíz del repositorio:
+#   docker compose -f frontend-v2/docker-compose.local.yml up -d --build   → http://localhost:5182
+# Para borrarlo todo, datos incluidos: el mismo comando con "down -v"
+name: piarapp-v2-local
+
+services:
+  backend:
+    build: ../backend
+    environment:
+      DATABASE_URL: sqlite:///./data/piar.db
+      SECRET_KEY: solo-para-pruebas-en-local-no-usar-en-produccion
+      FRONTEND_URL: http://localhost:5182
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - datos:/app/data
+      - subidas:/app/uploads
+
+  frontend-v2:
+    build:
+      context: .
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    environment:
+      BACKEND: backend:8000
+    ports:
+      - "127.0.0.1:5182:80"
+    depends_on:
+      - backend
+
+volumes:
+  datos:
+  subidas:

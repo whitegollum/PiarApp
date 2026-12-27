@@ -1,13 +1,23 @@
-from typing import Optional, List, Any
+from typing import Annotated, Optional, List, Any
 from datetime import datetime
-from pydantic import BaseModel, EmailStr, ConfigDict
+from pydantic import BaseModel, BeforeValidator, EmailStr, ConfigDict
+
+
+def _fecha_sin_hora(value: Any) -> Any:
+    """Los <input type="date"> envían 'AAAA-MM-DD', que datetime no acepta."""
+    if isinstance(value, str) and len(value) == 10:
+        return f"{value}T00:00:00"
+    return value
+
+
+FechaNacimiento = Annotated[datetime, BeforeValidator(_fecha_sin_hora)]
 
 class SocioBase(BaseModel):
     """Esquema base para datos de socio"""
     nombre: str
     email: EmailStr
     telefono: Optional[str] = None
-    fecha_nacimiento: Optional[datetime] = None
+    fecha_nacimiento: Optional[FechaNacimiento] = None
     direccion: Optional[str] = None
     especialidades: Optional[List[str]] = []
     estado: Optional[str] = "activo"
@@ -22,7 +32,7 @@ class SocioUpdate(BaseModel):
     nombre: Optional[str] = None
     email: Optional[EmailStr] = None
     telefono: Optional[str] = None
-    fecha_nacimiento: Optional[datetime] = None
+    fecha_nacimiento: Optional[FechaNacimiento] = None
     direccion: Optional[str] = None
     especialidades: Optional[List[str]] = None
     estado: Optional[str] = None

@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
@@ -124,18 +125,18 @@ async def health_check():
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request, exc: RequestValidationError):
     """Handle Pydantic validation errors with detailed information"""
-    body = await request.body()
-    logger.error(f"Validation error on {request.url}")
-    logger.error(f"Errors: {exc.errors()}")
-    logger.error(f"Body: {body}")
-    
-    return JSONResponse(
-        status_code=422,
-        content={
-            "detail": exc.errors(),
-            "body": str(body)
-        }
+    # No volver a leer request.body(): ya se ha consumido y la espera no termina nunca.
+    # Tampoco se registran los valores recibidos, que pueden incluir contraseñas.
+    errores = exc.errors()
+    logger.error(
+        "Validation error on %s %s: %s",
+        request.method,
+        request.url.path,
+        [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in errores],
     )
+
+    # jsonable_encoder: los errores de validadores propios incluyen excepciones en "ctx"
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errores)})
 
 
 @app.exception_handler(Exception)

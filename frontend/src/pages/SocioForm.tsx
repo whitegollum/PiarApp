@@ -41,7 +41,7 @@ export default function SocioForm() {
         club_id: data.club_id,
         usuario_id: data.usuario_id,
         nombre: data.nombre,
-        email: data.email,
+        email: data.email || '',
         telefono: data.telefono || '',
         direccion: data.direccion || '',
         especialidades: data.especialidades || [],

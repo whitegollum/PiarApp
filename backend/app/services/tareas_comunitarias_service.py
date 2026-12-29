@@ -17,7 +17,10 @@ from app.schemas.tareas_comunitarias import (
 
 
 class TareasComunitariasService:
-    """Servicio para gestión de tareas comunitarias"""
+    """Servicio para gestión de tareas comunitarias.
+
+    Tareas y periodos se buscan siempre por id y club: los de otro club no existen.
+    """
 
     @staticmethod
     def crear_tarea(db: Session, club_id: int, data: TareaComunitariaCreate, creador_id: int) -> TareaComunitaria:
@@ -55,12 +58,14 @@ class TareasComunitariasService:
         return query.order_by(TareaComunitaria.created_at.desc()).all()
 
     @staticmethod
-    def obtener_tarea(db: Session, tarea_id: int) -> Optional[TareaComunitaria]:
-        return db.query(TareaComunitaria).filter(TareaComunitaria.id == tarea_id).first()
+    def obtener_tarea(db: Session, club_id: int, tarea_id: int) -> Optional[TareaComunitaria]:
+        return db.query(TareaComunitaria).filter(
+            TareaComunitaria.id == tarea_id, TareaComunitaria.club_id == club_id
+        ).first()
 
     @staticmethod
-    def actualizar_tarea(db: Session, tarea_id: int, data: TareaComunitariaUpdate) -> Optional[TareaComunitaria]:
-        tarea = db.query(TareaComunitaria).filter(TareaComunitaria.id == tarea_id).first()
+    def actualizar_tarea(db: Session, club_id: int, tarea_id: int, data: TareaComunitariaUpdate) -> Optional[TareaComunitaria]:
+        tarea = TareasComunitariasService.obtener_tarea(db, club_id, tarea_id)
         if not tarea:
             return None
         update_data = data.model_dump(exclude_unset=True)
@@ -71,8 +76,8 @@ class TareasComunitariasService:
         return tarea
 
     @staticmethod
-    def eliminar_tarea(db: Session, tarea_id: int) -> bool:
-        tarea = db.query(TareaComunitaria).filter(TareaComunitaria.id == tarea_id).first()
+    def eliminar_tarea(db: Session, club_id: int, tarea_id: int) -> bool:
+        tarea = TareasComunitariasService.obtener_tarea(db, club_id, tarea_id)
         if not tarea:
             return False
         db.delete(tarea)
@@ -80,8 +85,8 @@ class TareasComunitariasService:
         return True
 
     @staticmethod
-    def inscribir_usuario(db: Session, tarea_id: int, usuario_id: int) -> Dict:
-        tarea = db.query(TareaComunitaria).filter(TareaComunitaria.id == tarea_id).first()
+    def inscribir_usuario(db: Session, club_id: int, tarea_id: int, usuario_id: int) -> Dict:
+        tarea = TareasComunitariasService.obtener_tarea(db, club_id, tarea_id)
         if not tarea:
             return {"error": "Tarea no encontrada"}
         if tarea.estado != EstadoTarea.ABIERTA.value:
@@ -108,7 +113,9 @@ class TareasComunitariasService:
         return {"ok": True}
 
     @staticmethod
-    def desinscribir_usuario(db: Session, tarea_id: int, usuario_id: int) -> Dict:
+    def desinscribir_usuario(db: Session, club_id: int, tarea_id: int, usuario_id: int) -> Dict:
+        if not TareasComunitariasService.obtener_tarea(db, club_id, tarea_id):
+            return {"error": "Tarea no encontrada"}
         participante = db.query(ParticipanteTarea).filter(
             and_(ParticipanteTarea.tarea_id == tarea_id, ParticipanteTarea.usuario_id == usuario_id)
         ).first()
@@ -119,8 +126,8 @@ class TareasComunitariasService:
         return {"ok": True}
 
     @staticmethod
-    def aprobar_tarea(db: Session, tarea_id: int) -> Dict:
-        tarea = db.query(TareaComunitaria).filter(TareaComunitaria.id == tarea_id).first()
+    def aprobar_tarea(db: Session, club_id: int, tarea_id: int) -> Dict:
+        tarea = TareasComunitariasService.obtener_tarea(db, club_id, tarea_id)
         if not tarea:
             return {"error": "Tarea no encontrada"}
 
@@ -155,8 +162,8 @@ class TareasComunitariasService:
         return {"ok": True, "participantes_premiados": len(participantes)}
 
     @staticmethod
-    def rechazar_tarea(db: Session, tarea_id: int, motivo: str) -> Dict:
-        tarea = db.query(TareaComunitaria).filter(TareaComunitaria.id == tarea_id).first()
+    def rechazar_tarea(db: Session, club_id: int, tarea_id: int, motivo: str) -> Dict:
+        tarea = TareasComunitariasService.obtener_tarea(db, club_id, tarea_id)
         if not tarea:
             return {"error": "Tarea no encontrada"}
         tarea.estado = EstadoTarea.RECHAZADA.value
@@ -172,7 +179,7 @@ class TareasComunitariasService:
         ).filter(PuntuacionUsuario.club_id == club_id)
 
         if periodo_id:
-            periodo = db.query(PeriodoPremios).filter(PeriodoPremios.id == periodo_id).first()
+            periodo = TareasComunitariasService.obtener_periodo(db, club_id, periodo_id)
             if periodo:
                 query = query.filter(
                     and_(
@@ -217,19 +224,21 @@ class TareasComunitariasService:
             .order_by(PeriodoPremios.created_at.desc()).all()
 
     @staticmethod
-    def obtener_periodo(db: Session, periodo_id: int) -> Optional[PeriodoPremios]:
-        return db.query(PeriodoPremios).filter(PeriodoPremios.id == periodo_id).first()
+    def obtener_periodo(db: Session, club_id: int, periodo_id: int) -> Optional[PeriodoPremios]:
+        return db.query(PeriodoPremios).filter(
+            PeriodoPremios.id == periodo_id, PeriodoPremios.club_id == club_id
+        ).first()
 
     @staticmethod
-    def cerrar_periodo(db: Session, periodo_id: int) -> Dict:
-        periodo = db.query(PeriodoPremios).filter(PeriodoPremios.id == periodo_id).first()
+    def cerrar_periodo(db: Session, club_id: int, periodo_id: int) -> Dict:
+        periodo = TareasComunitariasService.obtener_periodo(db, club_id, periodo_id)
         if not periodo:
             return {"error": "Periodo no encontrado"}
         
         periodo.estado = EstadoPeriodo.CERRADO.value
 
         # Calcular ranking del periodo y asignar premios automáticamente
-        ranking = TareasComunitariasService.obtener_ranking(db, periodo.club_id, periodo_id)
+        ranking = TareasComunitariasService.obtener_ranking(db, club_id, periodo_id)
         premios = db.query(Premio).filter(Premio.periodo_id == periodo_id).order_by(Premio.posicion).all()
 
         for premio in premios:
@@ -240,8 +249,8 @@ class TareasComunitariasService:
         return {"ok": True, "ranking_calculado": len(ranking)}
 
     @staticmethod
-    def confirmar_premios(db: Session, periodo_id: int) -> Dict:
-        periodo = db.query(PeriodoPremios).filter(PeriodoPremios.id == periodo_id).first()
+    def confirmar_premios(db: Session, club_id: int, periodo_id: int) -> Dict:
+        periodo = TareasComunitariasService.obtener_periodo(db, club_id, periodo_id)
         if not periodo:
             return {"error": "Periodo no encontrado"}
         if periodo.estado != EstadoPeriodo.CERRADO.value:
@@ -255,7 +264,9 @@ class TareasComunitariasService:
         return {"ok": True}
 
     @staticmethod
-    def crear_premio(db: Session, periodo_id: int, club_id: int, data: PremioCreate) -> Premio:
+    def crear_premio(db: Session, club_id: int, periodo_id: int, data: PremioCreate) -> Optional[Premio]:
+        if not TareasComunitariasService.obtener_periodo(db, club_id, periodo_id):
+            return None
         premio = Premio(
             periodo_id=periodo_id,
             club_id=club_id,

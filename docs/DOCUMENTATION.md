@@ -23,7 +23,7 @@ Este documento centraliza el estado actual y las bases del proyecto. Sirve como 
 - **Configuracion SMTP:** Panel superadmin para configurar envio de emails, invitaciones y URL del frontend.
 - **Invitaciones:** Pantalla publica carga email y club desde token de invitacion.
 - **Google OAuth:** Login/registro con Google (backend + frontend).
-- **Chat OpenClaw:** Integración con agente de IA vía WebSocket (Backend proxy + Frontend UI).
+- **Asistente IA:** Agente integrado en el backend (`backend/app/agent/`), con chat en cada club.
 - **Ayuda de Documentación por Club:** Markdown configurable desde la edición del club y visible en la pantalla de documentación.
 - **Tareas Comunitarias:** Sistema completo de tareas por club con inscripción, aprobación/rechazo, puntuación, ranking y premios por periodo configurable.
 

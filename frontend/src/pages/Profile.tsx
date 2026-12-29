@@ -149,7 +149,7 @@ export default function Profile() {
         if (socioMatch) {
           setSocioForm({
             nombre: socioMatch.nombre,
-            email: socioMatch.email,
+            email: socioMatch.email || '',
             telefono: socioMatch.telefono || '',
             fecha_nacimiento: toDateInput(socioMatch.fecha_nacimiento),
             direccion: socioMatch.direccion || '',

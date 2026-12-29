@@ -13,8 +13,9 @@ export interface Club {
 }
 export interface InvitacionPendiente { id: number; club_id: number; club?: { nombre: string }; rol: string; token: string; fecha_vencimiento: string }
 export interface Miembro { id: number; usuario_id: number; rol: string; estado: string; usuario?: Persona | null }
+/** Los datos personales solo llegan al titular y a los administradores. */
 export interface Socio {
-  id: number; club_id: number; usuario_id: number; nombre: string; email: string; telefono?: string | null
+  id: number; club_id: number; usuario_id: number; nombre: string; email?: string | null; telefono?: string | null
   fecha_nacimiento?: string | null; direccion?: string | null; especialidades?: string[] | null; tiene_foto: boolean
 }
 export interface Noticia {

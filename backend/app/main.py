@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 import os
 import logging
+import mimetypes
 
 from app.config import settings
 
@@ -30,11 +31,9 @@ async def lifespan(app: FastAPI):
     # Startup: aplicar migraciones de esquema (Alembic) e iniciar scheduler
     logger.info("🚀 Iniciando aplicación...")
 
-    try:
-        from app.database.migrations import run_migrations
-        run_migrations()
-    except Exception as e:
-        logger.error(f"❌ Error al aplicar migraciones de base de datos: {e}")
+    # Si fallan, la aplicación no arranca: con el esquema a medias fallaría más tarde y peor
+    from app.database.migrations import run_migrations
+    run_migrations()
 
     try:
         from app.services.scheduler_service import SchedulerService
@@ -103,7 +102,23 @@ app.include_router(uploads.router, prefix="/api", tags=["Uploads"])
 # Servir archivos subidos como estáticos
 _uploads_path = os.path.abspath(settings.upload_folder)
 os.makedirs(_uploads_path, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=_uploads_path), name="uploads")
+
+
+# Python no lo conoce hasta la 3.13 y lo serviría como texto
+mimetypes.add_type("image/webp", ".webp")
+
+
+class ArchivosSubidos(StaticFiles):
+    """Lo sube cualquier usuario: nada de esta carpeta puede ejecutar código en nuestro dominio."""
+
+    async def get_response(self, path, scope):
+        respuesta = await super().get_response(path, scope)
+        respuesta.headers["Content-Security-Policy"] = "sandbox; default-src 'none'"
+        respuesta.headers["X-Content-Type-Options"] = "nosniff"
+        return respuesta
+
+
+app.mount("/uploads", ArchivosSubidos(directory=_uploads_path), name="uploads")
 
 
 @app.get("/")

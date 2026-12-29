@@ -180,6 +180,13 @@ async def send_test_email(
     if not current_user.es_superadmin:
         raise HTTPException(status_code=403, detail="Requiere privilegios de superadministrador")
     
+    config = db.query(SystemConfig).first()
+    if not config or not config.smtp_server:
+        raise HTTPException(
+            status_code=400,
+            detail="No hay configuración SMTP. Configura primero el servidor SMTP."
+        )
+    
     try:
         debug_info = await EmailService.enviar_email_test_con_debug(test_request.to_email, db)
         return {

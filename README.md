@@ -18,7 +18,7 @@ PiarApp es la aplicacion de la Asociacion Cerdos Voladores para gestionar su cam
 - Panel superadmin con configuración SMTP y URL base para emails de invitación.
 - Federación con Google (login/registro con OAuth code flow).
 - **Validación mejorada:** HTML5 + backend con logging detallado de errores 422.
-- **Asistente IA:** Integración con OpenClaw para chat contextual por club.
+- **Asistente IA:** Chat contextual por club, integrado en el backend (`backend/app/agent/`).
 
 ## Documentación
 - Vision, estado y bases del proyecto: [DOCUMENTATION.md](docs/DOCUMENTATION.md)

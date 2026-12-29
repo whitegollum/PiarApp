@@ -85,8 +85,8 @@ async def obtener_tarea(
 ):
     if not current_user.es_superadmin and not verificar_es_miembro(db, current_user.id, club_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso denegado")
-    tarea = TareasComunitariasService.obtener_tarea(db, tarea_id)
-    if not tarea or tarea.club_id != club_id:
+    tarea = TareasComunitariasService.obtener_tarea(db, club_id, tarea_id)
+    if not tarea:
         raise HTTPException(status_code=404, detail="Tarea no encontrada")
     return _tarea_to_response(tarea)
 
@@ -101,7 +101,7 @@ async def actualizar_tarea(
 ):
     if not current_user.es_superadmin and not verificar_es_admin(db, current_user.id, club_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo administradores pueden editar tareas")
-    tarea = TareasComunitariasService.actualizar_tarea(db, tarea_id, data)
+    tarea = TareasComunitariasService.actualizar_tarea(db, club_id, tarea_id, data)
     if not tarea:
         raise HTTPException(status_code=404, detail="Tarea no encontrada")
     return _tarea_to_response(tarea)
@@ -116,7 +116,7 @@ async def eliminar_tarea(
 ):
     if not current_user.es_superadmin and not verificar_es_admin(db, current_user.id, club_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo administradores pueden eliminar tareas")
-    ok = TareasComunitariasService.eliminar_tarea(db, tarea_id)
+    ok = TareasComunitariasService.eliminar_tarea(db, club_id, tarea_id)
     if not ok:
         raise HTTPException(status_code=404, detail="Tarea no encontrada")
     return {"detail": "Tarea eliminada"}
@@ -131,7 +131,7 @@ async def inscribirse(
 ):
     if not current_user.es_superadmin and not verificar_es_miembro(db, current_user.id, club_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso denegado")
-    result = TareasComunitariasService.inscribir_usuario(db, tarea_id, current_user.id)
+    result = TareasComunitariasService.inscribir_usuario(db, club_id, tarea_id, current_user.id)
     if "error" in result:
         _http_desde_error_servicio(result)
     return {"detail": "Inscripción exitosa"}
@@ -146,7 +146,7 @@ async def desinscribirse(
 ):
     if not current_user.es_superadmin and not verificar_es_miembro(db, current_user.id, club_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso denegado")
-    result = TareasComunitariasService.desinscribir_usuario(db, tarea_id, current_user.id)
+    result = TareasComunitariasService.desinscribir_usuario(db, club_id, tarea_id, current_user.id)
     if "error" in result:
         _http_desde_error_servicio(result)
     return {"detail": "Desinscripción exitosa"}
@@ -161,7 +161,7 @@ async def aprobar_tarea(
 ):
     if not current_user.es_superadmin and not verificar_es_admin(db, current_user.id, club_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo administradores pueden aprobar tareas")
-    result = TareasComunitariasService.aprobar_tarea(db, tarea_id)
+    result = TareasComunitariasService.aprobar_tarea(db, club_id, tarea_id)
     if "error" in result:
         _http_desde_error_servicio(result)
     return result
@@ -177,7 +177,7 @@ async def rechazar_tarea(
 ):
     if not current_user.es_superadmin and not verificar_es_admin(db, current_user.id, club_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo administradores pueden rechazar tareas")
-    result = TareasComunitariasService.rechazar_tarea(db, tarea_id, data.motivo)
+    result = TareasComunitariasService.rechazar_tarea(db, club_id, tarea_id, data.motivo)
     if "error" in result:
         _http_desde_error_servicio(result)
     return result
@@ -205,6 +205,8 @@ async def obtener_ranking_periodo(
 ):
     if not current_user.es_superadmin and not verificar_es_miembro(db, current_user.id, club_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso denegado")
+    if not TareasComunitariasService.obtener_periodo(db, club_id, periodo_id):
+        raise HTTPException(status_code=404, detail="Periodo no encontrado")
     return TareasComunitariasService.obtener_ranking(db, club_id, periodo_id)
 
 
@@ -244,8 +246,8 @@ async def obtener_periodo(
 ):
     if not current_user.es_superadmin and not verificar_es_miembro(db, current_user.id, club_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso denegado")
-    periodo = TareasComunitariasService.obtener_periodo(db, periodo_id)
-    if not periodo or periodo.club_id != club_id:
+    periodo = TareasComunitariasService.obtener_periodo(db, club_id, periodo_id)
+    if not periodo:
         raise HTTPException(status_code=404, detail="Periodo no encontrado")
     return _periodo_to_response(periodo)
 
@@ -259,7 +261,7 @@ async def cerrar_periodo(
 ):
     if not current_user.es_superadmin and not verificar_es_admin(db, current_user.id, club_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo administradores")
-    result = TareasComunitariasService.cerrar_periodo(db, periodo_id)
+    result = TareasComunitariasService.cerrar_periodo(db, club_id, periodo_id)
     if "error" in result:
         _http_desde_error_servicio(result)
     return result
@@ -274,7 +276,7 @@ async def confirmar_premios(
 ):
     if not current_user.es_superadmin and not verificar_es_admin(db, current_user.id, club_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo administradores")
-    result = TareasComunitariasService.confirmar_premios(db, periodo_id)
+    result = TareasComunitariasService.confirmar_premios(db, club_id, periodo_id)
     if "error" in result:
         _http_desde_error_servicio(result)
     return result
@@ -290,7 +292,9 @@ async def crear_premio(
 ):
     if not current_user.es_superadmin and not verificar_es_admin(db, current_user.id, club_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo administradores")
-    premio = TareasComunitariasService.crear_premio(db, periodo_id, club_id, data)
+    premio = TareasComunitariasService.crear_premio(db, club_id, periodo_id, data)
+    if not premio:
+        raise HTTPException(status_code=404, detail="Periodo no encontrado")
     return _premio_to_response(premio, db)
 
 

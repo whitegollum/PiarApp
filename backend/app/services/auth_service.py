@@ -223,7 +223,7 @@ class AuthService:
         user_id = payload.get("user_id")
         usuario = db.query(Usuario).filter(Usuario.id == user_id).first()
         
-        if not usuario:
+        if not usuario or not usuario.activo:
             return None
         
         return AuthService.crear_tokens(usuario)

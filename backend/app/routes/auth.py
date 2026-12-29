@@ -31,13 +31,20 @@ from app.utils.security import AuthUtils
 router = APIRouter()
 
 # Esquema de OAuth2 para Swagger
-security = HTTPBearer()
+# auto_error=False: por defecto responde 403 sin sesión, y lo correcto es 401
+security = HTTPBearer(auto_error=False)
 
 
 # ==================== FUNCIONES AUXILIARES ====================
 
-async def oauth2_scheme(credentials: HTTPAuthorizationCredentials = Depends(security)):
+async def oauth2_scheme(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)):
     """Extrae el token del header Authorization"""
+    if not credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Inicia sesión para continuar",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return credentials.credentials
 
 
@@ -62,6 +69,12 @@ async def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuario no encontrado"
+        )
+    
+    if not usuario.activo:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Usuario desactivado"
         )
     
     return usuario
@@ -168,6 +181,12 @@ async def google_login(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Error al crear usuario desde Google"
         )
+
+    if not usuario.activo:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tu cuenta está desactivada"
+        )
     
     # Crear tokens
     tokens = AuthService.crear_tokens(usuario)
@@ -218,6 +237,12 @@ async def google_oauth_login(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Error al crear usuario desde Google"
+        )
+
+    if not usuario.activo:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tu cuenta está desactivada"
         )
 
     GoogleOAuthService.guardar_tokens_google(

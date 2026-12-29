@@ -919,12 +919,12 @@ DOCUMENTOS_JUNTA
 - **[IMPLEMENTADO]** `PUT /api/clubes/{club_id}/miembros/{usuario_id}/rol` - Cambiar rol de miembro
 
 ### Socios
-- **[IMPLEMENTADO]** `GET /api/socios/?club_id={id}` - Listar socios de un club
+- **[IMPLEMENTADO]** `GET /api/socios/?club_id={id}` - Listar socios (miembros activos; los datos personales, solo el titular y los administradores)
 - **[IMPLEMENTADO]** `POST /api/socios/` - Registrar nuevo socio
-- **[IMPLEMENTADO]** `GET /api/socios/{id}` - Obtener perfil de socio
+- **[IMPLEMENTADO]** `GET /api/socios/{id}` - Obtener perfil de socio (mismas reglas)
 - **[IMPLEMENTADO]** `PUT /api/socios/{id}` - Actualizar perfil de socio
 - **[IMPLEMENTADO]** `POST /api/socios/{id}/foto` - Subir foto de carnet
-- **[IMPLEMENTADO]** `GET /api/socios/{id}/foto` - Descargar foto de carnet
+- **[IMPLEMENTADO]** `GET /api/socios/{id}/foto` - Descargar foto de carnet (miembros activos del club)
 
 ### Documentación / Seguro y Carnet
 - **[IMPLEMENTADO]** `GET /api/documentacion/ayuda` - Ver guías

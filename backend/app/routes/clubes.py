@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import desc
 from typing import List
 from datetime import datetime
-from pydantic import BaseModel
+from pydantic import BaseModel, validate_email
 
 from app.database.db import get_db
 from app.models.usuario import Usuario
@@ -216,35 +216,36 @@ async def invitar_miembro(
         )
     
     # Crear invitaciones para cada email
-    resultados = []
+    invitaciones = {}
     errores = []
-    
+
     for email_a_invitar in emails_list:
         try:
-            invitacion = InvitacionService.crear_invitacion(
-                db,
-                club_id,
-                email_a_invitar,
-                rol,
-                creado_por_id=current_user.id
-            )
-            resultados.append({
-                "email": email_a_invitar,
-                "token": invitacion.token,
-                "status": "success"
-            })
-        except Exception as e:
+            validate_email(email_a_invitar)
+        except ValueError:
             errores.append({
                 "email": email_a_invitar,
                 "status": "error",
-                "error": str(e)
+                "error": "no es un correo válido"
             })
-    
+            continue
+        invitacion = InvitacionService.crear_invitacion(
+            db, club_id, email_a_invitar, rol, creado_por_id=current_user.id
+        )
+        invitaciones[invitacion.id] = invitacion
+
+    resultados = [
+        {"email": i.email, "token": i.token, "status": "success"} for i in invitaciones.values()
+    ]
+    # La invitación vale aunque el correo no salga: también se ve al entrar en la aplicación
+    sin_correo = await InvitacionService.enviar_correos(list(invitaciones.values()))
+
     # Respuesta consolidada
     return {
         "message": f"{len(resultados)} invitación(es) creada(s) exitosamente" + (f", {len(errores)} error(es)" if errores else ""),
         "invitaciones": resultados,
         "errores": errores if errores else None,
+        "sin_correo": sin_correo,
         "total_procesados": len(emails_list),
         "exitosos": len(resultados),
         "fallidos": len(errores)

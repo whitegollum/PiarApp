@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -20,7 +22,7 @@ from app.models.comentario import Comentario
 from app.schemas.system_config import EmailConfigUpdate, EmailConfigResponse, TestEmailRequest
 from app.schemas.backup import BackupConfigSchema, BackupInfo, BackupListResponse, BackupCreateResponse, BackupRestoreResponse
 from app.dependencies import requiere_superadmin
-from app.services.email_service import EmailService
+from app.services.email_service import EmailService, ErrorEmail
 from app.services import data_transfer
 from app.services.invitacion_service import InvitacionService
 from app.schemas.club import RolClub
@@ -31,6 +33,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 def ensure_frontend_url_column(db: Session) -> None:
@@ -178,54 +181,14 @@ async def send_test_email(
         )
     
     try:
-        debug_info = await EmailService.enviar_email_test_con_debug(test_request.to_email, db)
-        return {
-            "success": True,
-            "message": "Email de prueba enviado correctamente",
-            "debug": debug_info
-        }
-    except Exception as e:
-        # Obtener configuración para depuración (sin contraseña completa)
-        config = db.query(SystemConfig).first()
-        config_debug = {}
-        if config:
-            config_debug = {
-                "smtp_server": config.smtp_server or "(no configurado)",
-                "smtp_port": config.smtp_port,
-                "smtp_username": config.smtp_username or "(no configurado)",
-                "smtp_from_email": config.smtp_from_email or "(no configurado)",
-                "smtp_use_tls": config.smtp_use_tls,
-                "smtp_use_ssl": config.smtp_use_ssl,
-                "password_configured": bool(config.smtp_password)
-            }
-        
-        error_type = type(e).__name__
-        error_msg = str(e)
-        
-        # Analizar el tipo de error para dar contexto
-        if "authentication" in error_msg.lower():
-            context = "Error de autenticación. Verifica el usuario y contraseña SMTP."
-        elif "connection" in error_msg.lower() or "refused" in error_msg.lower():
-            context = "Error de conexión. Verifica el servidor y puerto SMTP."
-        elif "tls" in error_msg.lower() or "ssl" in error_msg.lower():
-            context = "Error de seguridad. Verifica la configuración de TLS/SSL."
-        elif "timeout" in error_msg.lower():
-            context = "Timeout de conexión. El servidor SMTP no responde."
-        else:
-            context = "Error general al enviar email."
-        
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "success": False,
-                "message": context,
-                "error": {
-                    "type": error_type,
-                    "details": error_msg
-                },
-                "config": config_debug
-            }
-        )
+        debug_info = await EmailService.enviar_email_test(test_request.to_email, config)
+    except ErrorEmail as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {
+        "success": True,
+        "message": "Email de prueba enviado correctamente",
+        "debug": debug_info
+    }
 
 
 # ==================== GESTIÓN DE BASE DE DATOS ====================
@@ -660,7 +623,7 @@ def _cleanup_old_backups(max_archivos: int):
     try:
         data_transfer.cleanup_old_backups(max_archivos)
     except Exception as e:
-        print(f"Error al limpiar backups antiguos: {e}")
+        logger.error("Error al limpiar backups antiguos: %s", e)
 
 
 # ==================== ESTADO DEL SCHEDULER ====================

@@ -1,5 +1,5 @@
 """Endpoints de autenticación"""
-from fastapi import APIRouter, HTTPException, Depends, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from typing import Optional
@@ -24,7 +24,7 @@ from app.schemas.auth import (
 from app.services.auth_service import AuthService
 from app.services.google_oauth_service import GoogleOAuthService
 from app.services.invitacion_service import InvitacionService
-from app.services.email_service import EmailService
+from app.services.email_service import EmailService, ErrorEmail
 from app.utils.security import AuthUtils
 
 router = APIRouter()
@@ -426,9 +426,17 @@ def _mask_email(email: str) -> str:
     return f"{masked}@{parts[1]}"
 
 
+async def _enviar_reset(usuario_id: int, email: str, token: str) -> None:
+    try:
+        await EmailService.enviar_reset_contrasena(email, token)
+    except ErrorEmail as e:
+        logger.error("Reset sin correo para usuario id=%s: %s", usuario_id, e)
+
+
 @router.post("/solicitar-reset-contrasena", response_model=dict)
 async def solicitar_reset_contrasena(
     request: SolicitarResetRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
     """Solicitar email de reset de contraseña (público)"""
@@ -456,13 +464,8 @@ async def solicitar_reset_contrasena(
     )
     db.commit()
     
-    # Enviar email
-    try:
-        await EmailService.enviar_reset_contrasena(usuario.email, usuario.reset_token)
-        logger.info(f"Email de reset enviado para usuario id={usuario.id}")
-    except Exception as e:
-        logger.error(f"Error enviando email de reset: {e}")
-    
+    # Después de responder: ni el tiempo ni un fallo de envío delatan que la cuenta existe
+    background_tasks.add_task(_enviar_reset, usuario.id, usuario.email, usuario.reset_token)
     return {"message": mensaje_generico}
 
 

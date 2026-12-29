@@ -82,30 +82,7 @@ const AdminEmailConfig = () => {
             }
         } catch (error: any) {
             console.error(error)
-            
-            // Intentar extraer detalles del error
-            let errorDetail = error?.response?.data?.detail
-            let errorMsg = 'Error enviando email de prueba'
-            let debugData = null
-            
-            if (errorDetail && typeof errorDetail === 'object') {
-                // El error tiene estructura detallada
-                errorMsg = errorDetail.message || errorMsg
-                debugData = {
-                    error: errorDetail.error,
-                    config: errorDetail.config,
-                    steps: [errorDetail.message]
-                }
-            } else if (errorDetail && typeof errorDetail === 'string') {
-                errorMsg = errorDetail
-            } else if (error?.message) {
-                errorMsg = error.message
-            }
-            
-            setMessage({ type: 'error', text: errorMsg })
-            if (debugData) {
-                setDebugInfo(debugData)
-            }
+            setMessage({ type: 'error', text: error?.message || 'Error enviando email de prueba' })
         } finally {
             setTesting(false)
         }
@@ -294,22 +271,6 @@ const AdminEmailConfig = () => {
                                                 <li key={idx}>{step}</li>
                                             ))}
                                         </ol>
-                                    </div>
-                                )}
-
-                                {debugInfo.error && (
-                                    <div style={{ 
-                                        marginTop: '15px',
-                                        padding: '10px',
-                                        backgroundColor: '#ffe6e6',
-                                        borderLeft: '3px solid #cc0000',
-                                        borderRadius: '3px'
-                                    }}>
-                                        <strong>Error técnico:</strong>
-                                        <div style={{ marginTop: '5px' }}>
-                                            <div><strong>Tipo:</strong> {debugInfo.error.type}</div>
-                                            <div><strong>Detalles:</strong> {debugInfo.error.details}</div>
-                                        </div>
                                     </div>
                                 )}
 

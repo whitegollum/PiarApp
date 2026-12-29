@@ -27,6 +27,10 @@ const AdminEmailConfig = () => {
     const [testEmail, setTestEmail] = useState('')
     const [debugInfo, setDebugInfo] = useState<any>(null)
 
+    // La prueba usa lo guardado, no lo que hay escrito en el formulario
+    const [guardada, setGuardada] = useState('')
+    const sinGuardar = JSON.stringify(config) !== guardada
+
     const isBusy = isLoading || loading
 
     useEffect(() => {
@@ -43,6 +47,7 @@ const AdminEmailConfig = () => {
             setLoading(true)
             const data = await adminService.getEmailConfig()
             setConfig(data)
+            setGuardada(JSON.stringify(data))
         } catch (error) {
             console.error(error)
             setMessage({ type: 'error', text: 'Error cargando configuracion' })
@@ -58,6 +63,7 @@ const AdminEmailConfig = () => {
             setMessage(null)
             const updated = await adminService.updateEmailConfig(config)
             setConfig(updated)
+            setGuardada(JSON.stringify(updated))
             setMessage({ type: 'success', text: 'Configuracion guardada correctamente' })
         } catch (error) {
             console.error(error)
@@ -231,9 +237,9 @@ const AdminEmailConfig = () => {
                                     type="button"
                                     className="btn-secondary"
                                     onClick={handleTestEmail}
-                                    disabled={testing || !testEmail || isBusy}
+                                    disabled={testing || !testEmail || isBusy || sinGuardar}
                                 >
-                                    {testing ? 'Enviando...' : 'Enviar prueba'}
+                                    {testing ? 'Enviando...' : sinGuardar ? 'Guarda antes los cambios' : 'Enviar prueba'}
                                 </button>
                             </div>
                         </div>

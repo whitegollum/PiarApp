@@ -62,6 +62,11 @@ En `docker-compose.yml` encontrarás un apartado `environment:` para cada servic
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REDIRECT_URI` (backend)
   - Credenciales de OAuth2 para Google. El cliente sólo necesita el `GOOGLE_CLIENT_ID` al compilarse, por ello se pasa como `build-arg` al servicio `frontend` y se escribe en `.env.production` desde el Dockerfile.
   - `GOOGLE_REDIRECT_URI` debe coincidir con la URL registrada en la consola de Google (por ejemplo `http://localhost:3000/oauth-callback`).
+- `SSO_ROBOTS_CLIENT_SECRET` / `SSO_ROBOTS_REDIRECT_URI` / `SSO_ROBOTS_LOGO_BASE_URL` (backend, opcionales)
+  - Permiten entrar en Robots (torneos) con la cuenta de PiarApp. Sin las dos primeras, esa función no está disponible y lo demás no cambia. Contrato: [peticion-piarapp.md](especificaciones/peticion-piarapp.md).
+  - El secreto se comparte con Robots fuera del repositorio y necesita al menos 32 caracteres: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+  - En producción, la dirección de vuelta es `https://robots.cerdosvoladores.org/api/auth/vuelta` y la de los logos, `https://app2.cerdosvoladores.org`.
+  - Hay que desplegar el backend y la v2, y antes que Robots.
 - `VITE_GOOGLE_CLIENT_ID` / `VITE_API_URL` (frontend build args)
   - Ajustes de compilación que establece Vite. En el `docker-compose.yml` se declaran bajo `build.args:` para que el `Dockerfile` pueda copiar el valor a un `.env.production` interno.
 - `OPENAI_API_KEY` (backend)

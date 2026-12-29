@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:5173/auth/google/callback"
     
+    # Entrar en Robots con la cuenta de PiarApp. Sin secreto o sin dirección de vuelta, no está disponible
+    sso_robots_client_secret: str = ""
+    sso_robots_redirect_uri: str = ""
+    sso_robots_logo_base_url: str = ""
+
     # Email
     smtp_server: str = ""
     smtp_port: int = 587

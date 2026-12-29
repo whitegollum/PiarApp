@@ -30,6 +30,7 @@ from app.models import (  # noqa: F401
     usuario, club, socio, miembro_club, evento, noticia, votacion, invitacion,
     token_google, asistencia, comentario, instalacion, documentacion_reglamentaria,
     system_config, producto, alerta, tareas_comunitarias, canal, invitado,
+    sso_codigo,
 )
 from app.agent import models as agent_models  # noqa: F401
 
@@ -39,6 +40,10 @@ EXPORT_VERSION = 1
 BACKUP_EXT = ".json"
 BACKUP_PREFIX = "piar_backup_"
 SAFETY_PREFIX = "piar_before_restore_"
+
+# Datos de un minuto de vida: no se exportan. Al restaurar sí se vacían, porque los
+# identificadores de usuario pueden pasar a ser de otra persona.
+TABLAS_SIN_COPIA = {"sso_codigos"}
 
 
 # ----------------------------------------------------------------------------
@@ -106,6 +111,8 @@ def export_to_dict(db: Session) -> dict:
     tables = {}
     total_rows = 0
     for table in Base.metadata.sorted_tables:
+        if table.name in TABLAS_SIN_COPIA:
+            continue
         rows = []
         for row in db.execute(select(table)).mappings():
             rows.append({k: _serialize_value(v) for k, v in row.items()})
@@ -166,6 +173,8 @@ def import_from_dict(db: Session, payload: dict, wipe: bool = True) -> dict[str,
             db.execute(table.delete())
 
     for table in sorted_tables:
+        if table.name in TABLAS_SIN_COPIA:
+            continue
         rows = data.get(table.name) or []
         if rows:
             cleaned = [_deserialize_row(table, r) for r in rows]

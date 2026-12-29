@@ -18,6 +18,7 @@ from app.models import (  # noqa: F401
     usuario, club, socio, miembro_club, evento, noticia, votacion, invitacion,
     token_google, asistencia, comentario, instalacion, documentacion_reglamentaria,
     system_config, producto, alerta, tareas_comunitarias, canal, invitado,
+    sso_codigo,
 )
 from app.agent import models as agent_models  # noqa: F401
 

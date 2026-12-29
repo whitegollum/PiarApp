@@ -10,6 +10,7 @@ import logging
 import mimetypes
 
 from app.config import settings
+from app.utils.errores import ReglaIncumplida
 
 # Configure logging
 logging.basicConfig(
@@ -20,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # Importar modelos para que SQLAlchemy los registre (necesario para Alembic
 # y para metadata.sorted_tables usado por export/import lógico)
-from app.models import usuario, club, socio, miembro_club, evento, noticia, votacion, invitacion, token_google, asistencia, comentario, instalacion, documentacion_reglamentaria, system_config, producto, alerta, tareas_comunitarias, canal, invitado
+from app.models import usuario, club, socio, miembro_club, evento, noticia, votacion, invitacion, token_google, asistencia, comentario, instalacion, documentacion_reglamentaria, system_config, producto, alerta, tareas_comunitarias, canal, invitado, sso_codigo
 from app.agent import models as agent_models  # noqa: F401
 
 
@@ -74,7 +75,7 @@ app.add_middleware(
 )
 
 # Importar rutas
-from app.routes import auth, clubes, socios, noticias, eventos, votaciones, instalaciones, documentacion, productos, dashboard, alertas, admin, tareas_comunitarias, canales, afiliacion, uploads, invitados
+from app.routes import auth, clubes, socios, noticias, eventos, votaciones, instalaciones, documentacion, productos, dashboard, alertas, admin, tareas_comunitarias, canales, afiliacion, uploads, invitados, sso
 from app.agent.router import router as agent_chat_router
 from app.agent.admin_router import router as agent_admin_router
 
@@ -98,6 +99,7 @@ app.include_router(canales.router, prefix="/api/clubes", tags=["Canales"])
 app.include_router(invitados.router, prefix="/api", tags=["Invitados"])
 app.include_router(afiliacion.router)  # SIN prefix /api — sirve HTML público
 app.include_router(uploads.router, prefix="/api", tags=["Uploads"])
+app.include_router(sso.router, prefix="/api/sso", tags=["Acceso a Robots"])
 
 # Servir archivos subidos como estáticos
 _uploads_path = os.path.abspath(settings.upload_folder)
@@ -152,6 +154,11 @@ async def validation_exception_handler(request, exc: RequestValidationError):
 
     # jsonable_encoder: los errores de validadores propios incluyen excepciones en "ctx"
     return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errores)})
+
+
+@app.exception_handler(ReglaIncumplida)
+async def regla_incumplida_handler(request, exc: ReglaIncumplida):
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
 
 
 @app.exception_handler(Exception)

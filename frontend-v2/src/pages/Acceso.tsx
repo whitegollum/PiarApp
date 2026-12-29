@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, textoError } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { trasEntrar } from '../lib/autorizacion'
 import { clearGoogleOAuthState, getStoredGoogleRedirect, getStoredGoogleState, startGoogleOAuth } from '../lib/google'
 import type { Sesion } from '../lib/types'
 import { Campo, Formulario, Valores } from '../components/Formulario'
@@ -16,7 +17,7 @@ const NUEVA: Campo[] = [
 ]
 const iguales = (v: Valores) => { if (v.password !== v.repite) throw new Error('Las contraseñas no coinciden.') }
 
-function Lamina({ t, children }: { t: string; children: ReactNode }) {
+export function Lamina({ t, children }: { t: string; children: ReactNode }) {
   return <main id="app" className="fuera"><div className="login">
     <div className="plate"><img src="/logo.png" alt="PiarApp, Cerdos Voladores" /></div>
     <section className="card"><h1 style={{ marginBottom: 18 }}>{t}</h1>{children}</section>
@@ -38,7 +39,7 @@ export function Login() {
   useEffect(() => {
     api.get<{ setup_required: boolean }>('/auth/setup-required', publico).then(r => { if (r.setup_required) nav('/auth/setup-inicial', { replace: true }) }).catch(() => {})
   }, [nav])
-  if (usuario) return <Navigate to="/" replace />
+  if (usuario) return <Navigate to={trasEntrar()} replace />
   return <Lamina t="Entra en tu club">
     {aviso && <Aviso ok>{aviso}</Aviso>}
     <Formulario campos={[EMAIL, { k: 'password', l: 'Contraseña', t: 'password', req: true, auto: 'current-password' }]} boton="Entrar"
@@ -69,7 +70,7 @@ export function PrimerAcceso() {
       iguales(v)
       await api.post('/auth/setup-admin', { nombre_completo: v.nombre_completo, email: v.email, password: v.password }, publico)
       entrar(await api.post<Sesion>('/auth/login', { email: v.email, password: v.password }, publico))
-      nav('/')
+      nav(trasEntrar())
     }} />
   </Lamina>
 }
@@ -86,7 +87,7 @@ export function Invitacion() {
     <Formulario inicial={{ email: inv.email }} campos={[{ ...EMAIL, fijo: true }, NOMBRE, ...NUEVA]} boton="Crear cuenta y entrar" enviar={async v => {
       iguales(v)
       entrar(await api.post<Sesion>('/auth/registrarse-desde-invitacion', { nombre_completo: v.nombre_completo, email: inv.email, password: v.password, invitacion_token: token }, publico))
-      nav('/')
+      nav(trasEntrar())
     }} /><AEntrar t="Ya tengo cuenta" />
   </Lamina>
 }
@@ -104,7 +105,7 @@ export function Google() {
     clearGoogleOAuthState()
     if (q.get('error')) return setError('Has cancelado la entrada con Google.')
     if (!code || !state || state !== guardado) return setError('No se ha podido comprobar la respuesta de Google. Inténtalo de nuevo.')
-    api.post<Sesion>('/auth/google-oauth', { code, redirect_uri }, publico).then(s => { entrar(s); nav('/', { replace: true }) }).catch(e => setError(textoError(e)))
+    api.post<Sesion>('/auth/google-oauth', { code, redirect_uri }, publico).then(s => { entrar(s); nav(trasEntrar(), { replace: true }) }).catch(e => setError(textoError(e)))
   }, [q, entrar, nav])
   return <Lamina t="Entrando con Google">{error ? <><Aviso>{error}</Aviso><AEntrar /></> : <Huesos n={1} />}</Lamina>
 }

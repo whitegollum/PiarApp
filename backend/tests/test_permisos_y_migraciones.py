@@ -198,7 +198,8 @@ def test_instalacion_desde_cero(bd_vacia):
 
 def test_recupera_una_instalacion_que_se_quedo_a_medias(bd_vacia):
     """La migración inicial antigua ya creaba sub_canal y la siguiente fallaba."""
-    Base.metadata.create_all(bd_vacia)
+    # Aquella instalación es anterior a esta tabla, que crea una migración posterior
+    Base.metadata.create_all(bd_vacia, tables=[t for t in Base.metadata.sorted_tables if t.name != "sso_codigos"])
     with bd_vacia.begin() as conexion:
         conexion.exec_driver_sql("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
         conexion.exec_driver_sql("INSERT INTO alembic_version VALUES ('0001_initial')")

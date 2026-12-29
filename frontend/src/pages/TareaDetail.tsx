@@ -25,7 +25,7 @@ export default function TareaDetail() {
   const [motivoRechazo, setMotivoRechazo] = useState('')
   const [showRechazo, setShowRechazo] = useState(false)
 
-  const esAdmin = role === 'administrador' || role === 'propietario' || usuario?.es_superadmin
+  const esAdmin = role === 'administrador' || usuario?.es_superadmin
   const estaInscrito = tarea?.participantes.some(p => p.usuario_id === usuario?.id)
 
   const cargarTarea = async () => {

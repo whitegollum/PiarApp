@@ -9,10 +9,9 @@ from app.models.usuario import Usuario
 from app.models.noticia import Noticia
 from app.models.comentario import Comentario  # Added
 from app.models.club import Club
-from app.models.miembro_club import MiembroClub
 from app.schemas.noticia import NoticiaCreate, NoticiaResponse, NoticiaUpdate
 from app.schemas.comentario import ComentarioCreate, ComentarioResponse, ComentarioUpdate # Added
-from app.routes.auth import get_current_user
+from app.dependencies import requiere_admin, requiere_miembro, rol_en_club
 from datetime import datetime
 from typing import List # Added
 
@@ -26,7 +25,7 @@ router = APIRouter()
 async def crear_noticia(
     club_id: int,
     noticia_create: NoticiaCreate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Crear nueva noticia en el club (solo administradores)"""
@@ -34,19 +33,6 @@ async def crear_noticia(
     # Log datos recibidos
     logger.info(f"[CREATE NOTICIA] Club ID: {club_id}, User: {current_user.email}")
     logger.info(f"[CREATE NOTICIA] Data: {noticia_create.model_dump()}")
-    
-    # Verificar que el usuario es administrador del club
-    miembro_admin = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.rol == "administrador"
-    ).first()
-    
-    if not miembro_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo administradores pueden crear noticias"
-        )
     
     # Verificar que el club existe
     club = db.query(Club).filter(Club.id == club_id).first()
@@ -83,22 +69,10 @@ async def listar_noticias_club(
     club_id: int,
     skip: int = 0,
     limit: int = 10,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Listar noticias del club"""
-    
-    # Verificar que el usuario es miembro del club
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id
-    ).first()
-    
-    if not miembro:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes acceso a este club"
-        )
     
     noticias = db.query(Noticia).filter(
         Noticia.club_id == club_id
@@ -111,22 +85,10 @@ async def listar_noticias_club(
 async def obtener_noticia(
     club_id: int,
     noticia_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Obtener detalles de una noticia"""
-    
-    # Verificar que el usuario es miembro del club
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id
-    ).first()
-    
-    if not miembro:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes acceso a este club"
-        )
     
     noticia = db.query(Noticia).filter(
         Noticia.id == noticia_id,
@@ -147,7 +109,7 @@ async def actualizar_noticia(
     club_id: int,
     noticia_id: int,
     noticia_update: NoticiaUpdate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Actualizar noticia (solo administradores o autor)"""
@@ -163,13 +125,7 @@ async def actualizar_noticia(
             detail="Noticia no encontrada"
         )
     
-    # Verificar permisos (administrador o autor)
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id
-    ).first()
-    
-    if noticia.autor_id != current_user.id and miembro.rol != "administrador":
+    if noticia.autor_id != current_user.id and rol_en_club(db, current_user, club_id) != "administrador":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No tienes permisos para editar esta noticia"
@@ -189,7 +145,7 @@ async def actualizar_noticia(
 async def eliminar_noticia(
     club_id: int,
     noticia_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Eliminar noticia (solo administradores o autor)"""
@@ -205,13 +161,7 @@ async def eliminar_noticia(
             detail="Noticia no encontrada"
         )
     
-    # Verificar permisos
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id
-    ).first()
-    
-    if noticia.autor_id != current_user.id and miembro.rol != "administrador":
+    if noticia.autor_id != current_user.id and rol_en_club(db, current_user, club_id) != "administrador":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No tienes permisos para eliminar esta noticia"
@@ -229,7 +179,7 @@ async def eliminar_noticia(
 async def listar_comentarios(
     club_id: int,
     noticia_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Listar comentarios de una noticia"""
@@ -246,19 +196,6 @@ async def listar_comentarios(
             detail="Noticia no encontrada"
         )
         
-    # Verificar membresía
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.estado == "activo"
-    ).first()
-    
-    if not miembro:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No eres miembro activo de este club"
-        )
-
     # Devolver comentarios ordenados por fecha (más recientes abajo? o arriba?)
     # Usualmente comentarios cronológicos: más viejos arriba.
     return db.query(Comentario).filter(
@@ -271,7 +208,7 @@ async def crear_comentario(
     club_id: int,
     noticia_id: int,
     comentario: ComentarioCreate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Publicar un comentario en una noticia"""
@@ -293,19 +230,6 @@ async def crear_comentario(
             detail="Los comentarios están desactivados para esta noticia"
         )
 
-    # Verificar membresía
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.estado == "activo"
-    ).first()
-    
-    if not miembro:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No eres miembro activo de este club"
-        )
-        
     nuevo_comentario = Comentario(
         contenido=comentario.contenido,
         autor_id=current_user.id,
@@ -324,14 +248,15 @@ async def eliminar_comentario(
     club_id: int,
     noticia_id: int,
     comentario_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Eliminar un comentario (autor o administrador)"""
     
-    comentario = db.query(Comentario).filter(
+    comentario = db.query(Comentario).join(Noticia, Noticia.id == Comentario.noticia_id).filter(
         Comentario.id == comentario_id,
-        Comentario.noticia_id == noticia_id
+        Comentario.noticia_id == noticia_id,
+        Noticia.club_id == club_id
     ).first()
     
     if not comentario:
@@ -340,13 +265,7 @@ async def eliminar_comentario(
             detail="Comentario no encontrado"
         )
         
-    # Verificar permisos (Autor o Admin del club)
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id
-    ).first()
-    
-    es_admin = miembro and miembro.rol in ["administrador", "propietario"]
+    es_admin = rol_en_club(db, current_user, club_id) == "administrador"
     es_autor = comentario.autor_id == current_user.id
     
     if not (es_admin or es_autor):
@@ -359,5 +278,3 @@ async def eliminar_comentario(
     db.commit()
     
     return {"message": "Comentario eliminado"}
-    
-    return {"message": "Noticia eliminada exitosamente"}

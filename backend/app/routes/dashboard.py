@@ -12,7 +12,7 @@ from app.models.evento import Evento
 from app.models.producto import ProductoAfiliacion
 from app.models.miembro_club import MiembroClub
 from app.models.club import Club
-from app.routes.auth import get_current_user
+from app.dependencies import get_current_user
 from pydantic import BaseModel
 
 router = APIRouter()
@@ -43,7 +43,8 @@ async def obtener_contenido_reciente(
     
     # Obtener IDs de clubes del usuario
     club_ids = db.query(MiembroClub.club_id).filter(
-        MiembroClub.usuario_id == current_user.id
+        MiembroClub.usuario_id == current_user.id,
+        MiembroClub.estado == "activo"
     ).all()
     club_ids = [cid[0] for cid in club_ids]
     
@@ -82,7 +83,7 @@ async def obtener_contenido_reciente(
             contenido_reciente = ultimo_evento
             tipo = "evento"
             fecha = ultimo_evento.fecha_creacion
-            titulo = ultimo_evento.titulo
+            titulo = ultimo_evento.nombre
             descripcion = ultimo_evento.descripcion
         
         resultado.append(RecentContentItem(
@@ -108,7 +109,7 @@ async def obtener_contenido_reciente(
         resultado.append(RecentContentItem(
             tipo="evento",
             id=ultimo_evento.id,
-            titulo=ultimo_evento.titulo,
+            titulo=ultimo_evento.nombre,
             descripcion=ultimo_evento.descripcion,
             club_id=ultimo_evento.club_id,
             club_nombre=clubes_dict.get(ultimo_evento.club_id, "Club"),

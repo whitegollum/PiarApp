@@ -9,38 +9,13 @@ import app.main as main
 from app.config import settings
 from app.database import migrations
 from app.database.db import Base
-from app.models.club import Club
 from app.models.documentacion_reglamentaria import DocumentacionReglamentaria
-from app.models.miembro_club import MiembroClub
 from app.models.tareas_comunitarias import (
     ParticipanteTarea, PeriodoPremios, Premio, TareaComunitaria
 )
-from app.models.usuario import Usuario
 from app.services.auth_service import AuthService
 from app.services.google_oauth_service import GoogleOAuthService
-
-
-def crear_usuario(db, nombre, **extra):
-    usuario = Usuario(email=f"{nombre}@example.com", nombre_completo=nombre, activo=True, **extra)
-    db.add(usuario)
-    db.commit()
-    return usuario
-
-
-def crear_club(db, slug, creador):
-    club = Club(nombre=slug, slug=slug, creador_id=creador.id)
-    db.add(club)
-    db.commit()
-    return club
-
-
-def unir(db, usuario, club, rol="socio", estado="activo"):
-    db.add(MiembroClub(usuario_id=usuario.id, club_id=club.id, rol=rol, estado=estado))
-    db.commit()
-
-
-def cabeceras(usuario):
-    return {"Authorization": f"Bearer {AuthService.crear_tokens(usuario).access_token}"}
+from tests.ayudas import cabeceras, crear_club, crear_usuario, unir
 
 
 # ==================== AISLAMIENTO ENTRE CLUBES ====================
@@ -240,6 +215,26 @@ def test_la_segunda_migracion_anade_las_columnas(bd_vacia):
     migrations.run_migrations()
     for tabla in ("canal_ocupaciones", "invitado_sesiones"):
         assert "sub_canal" in {c["name"] for c in inspect(bd_vacia).get_columns(tabla)}
+
+
+def test_los_roles_antiguos_se_convierten(bd_vacia):
+    from alembic import command
+    command.upgrade(migrations.get_alembic_config(), "175a4cee737c")
+    antiguos = ["administrador", "propietario", "miembro", "socio", "tesorero"]
+    with bd_vacia.begin() as conexion:
+        conexion.exec_driver_sql("INSERT INTO usuarios (id, email, nombre_completo) VALUES (1, 'a@example.com', 'A')")
+        conexion.exec_driver_sql("INSERT INTO clubes (id, nombre, slug, creador_id) VALUES (1, 'A', 'a', 1)")
+        for i, rol in enumerate(antiguos, 1):
+            conexion.exec_driver_sql(
+                "INSERT INTO miembro_club (id, usuario_id, club_id, rol, estado) VALUES (?, 1, 1, ?, 'activo')", (i, rol))
+            conexion.exec_driver_sql(
+                "INSERT INTO invitaciones (id, club_id, email, rol, token, estado, creado_por_id, fecha_vencimiento)"
+                " VALUES (?, 1, 'x@example.com', ?, ?, 'pendiente', 1, '2027-01-01 00:00:00')", (i, rol, str(i)))
+    migrations.run_migrations()
+    with bd_vacia.connect() as conexion:
+        for tabla in ("miembro_club", "invitaciones"):
+            roles = [f[0] for f in conexion.exec_driver_sql(f"SELECT rol FROM {tabla} ORDER BY id")]
+            assert roles == ["administrador", "administrador", "socio", "socio", "socio"]
 
 
 def test_la_aplicacion_no_arranca_si_fallan_las_migraciones(monkeypatch):

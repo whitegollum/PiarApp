@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request
 from PIL import Image
 from app.config import settings
 from app.models.usuario import Usuario
-from app.routes.auth import get_current_user
+from app.dependencies import get_current_user
 
 router = APIRouter()
 

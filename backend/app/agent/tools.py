@@ -34,7 +34,7 @@ TOOL_SCHEMAS = [
     _tool("list_club_members", "Lista los miembros de un club con sus roles.", _CLUB_ID, _CLUB_REQ),
     _tool("invite_member", "Invita a un nuevo miembro al club por email.",
           {**_CLUB_ID, "email": {"type": "string", "description": "Email del invitado"},
-           "rol": {"type": "string", "description": "Rol: socio, directivo, admin (default: socio)"}},
+           "rol": {"type": "string", "enum": ["socio", "administrador"], "description": "Rol (por defecto: socio)"}},
           ["club_id", "email"]),
     _tool("list_club_invitations", "Lista las invitaciones pendientes de un club.", _CLUB_ID, _CLUB_REQ),
     _tool("get_recent_content", "Obtiene el contenido reciente (noticias y eventos) de un club.", _CLUB_ID, _CLUB_REQ),

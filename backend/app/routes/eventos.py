@@ -7,11 +7,10 @@ from app.database.db import get_db
 from app.models.usuario import Usuario
 from app.models.evento import Evento
 from app.models.club import Club
-from app.models.miembro_club import MiembroClub
 from app.models.asistencia import AsistenciaEvento
 from app.schemas.evento import EventoCreate, EventoResponse, EventoUpdate
 from app.schemas.asistencia import AsistenciaCreate, AsistenciaResponse, AsistenciaUpdate
-from app.routes.auth import get_current_user
+from app.dependencies import requiere_admin, requiere_miembro
 from datetime import datetime
 
 router = APIRouter()
@@ -23,23 +22,10 @@ router = APIRouter()
 async def crear_evento(
     club_id: int,
     evento_create: EventoCreate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Crear nuevo evento en el club (solo administradores)"""
-    
-    # Verificar que el usuario es administrador del club
-    miembro_admin = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.rol == "administrador"
-    ).first()
-    
-    if not miembro_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo administradores pueden crear eventos"
-        )
     
     # Verificar que el club existe
     club = db.query(Club).filter(Club.id == club_id).first()
@@ -80,22 +66,10 @@ async def listar_eventos_club(
     club_id: int,
     skip: int = 0,
     limit: int = 20,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Listar eventos del club"""
-    
-    # Verificar que el usuario es miembro del club
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id
-    ).first()
-    
-    if not miembro:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes acceso a este club"
-        )
     
     eventos = db.query(Evento).filter(
         Evento.club_id == club_id
@@ -125,22 +99,10 @@ async def listar_eventos_club(
 async def obtener_evento(
     club_id: int,
     evento_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Obtener detalles de un evento"""
-    
-    # Verificar que el usuario es miembro del club
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id
-    ).first()
-    
-    if not miembro:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes acceso a este club"
-        )
     
     evento = db.query(Evento).filter(
         Evento.id == evento_id,
@@ -169,23 +131,10 @@ async def actualizar_evento(
     club_id: int,
     evento_id: int,
     evento_update: EventoUpdate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Actualizar evento (solo administradores)"""
-    
-    # Verificar que el usuario es administrador del club
-    miembro_admin = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.rol == "administrador"
-    ).first()
-    
-    if not miembro_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo administradores pueden actualizar eventos"
-        )
     
     evento = db.query(Evento).filter(
         Evento.id == evento_id,
@@ -220,23 +169,10 @@ async def actualizar_evento(
 async def eliminar_evento(
     club_id: int,
     evento_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Eliminar evento (solo administradores)"""
-    
-    # Verificar que el usuario es administrador del club
-    miembro_admin = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.rol == "administrador"
-    ).first()
-    
-    if not miembro_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo administradores pueden eliminar eventos"
-        )
     
     evento = db.query(Evento).filter(
         Evento.id == evento_id,
@@ -257,26 +193,21 @@ async def eliminar_evento(
 
 # ==================== ASISTENCIA (RSVP) ====================
 
+def _exigir_evento_del_club(db: Session, club_id: int, evento_id: int) -> None:
+    if not db.query(Evento.id).filter(Evento.id == evento_id, Evento.club_id == club_id).first():
+        raise HTTPException(status_code=404, detail="Evento no encontrado")
+
+
 @router.post("/clubes/{club_id}/eventos/{evento_id}/asistencia", response_model=AsistenciaResponse)
 async def registrar_asistencia(
     club_id: int,
     evento_id: int,
     asistencia_in: AsistenciaCreate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Registrar o actualizar asistencia a un evento"""
     
-    # 1. Verificar membresía
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.estado == "activo"
-    ).first()
-    
-    if not miembro:
-        raise HTTPException(status_code=403, detail="Debes ser miembro del club para inscribirte")
-
     # 2. Verificar evento
     evento = db.query(Evento).filter(Evento.id == evento_id, Evento.club_id == club_id).first()
     if not evento:
@@ -322,20 +253,12 @@ async def registrar_asistencia(
 async def listar_asistentes(
     club_id: int,
     evento_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Listar asistentes a un evento (para ver quién va)"""
     
-    # Solo miembros activos ven la lista
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.estado == "activo"
-    ).first()
-    
-    if not miembro:
-        raise HTTPException(status_code=403, detail="Acceso denegado")
+    _exigir_evento_del_club(db, club_id, evento_id)
 
     # Obtener lista (inscritos y lista_espera, excluidos cancelados para limpieza visual?)
     # Generalmente se quiere ver quien va.
@@ -355,10 +278,12 @@ async def listar_asistentes(
 async def obtener_mi_asistencia(
     club_id: int,
     evento_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Ver mi estado actual de inscripción"""
+    _exigir_evento_del_club(db, club_id, evento_id)
+
     asistencia = db.query(AsistenciaEvento).filter(
         AsistenciaEvento.evento_id == evento_id,
         AsistenciaEvento.usuario_id == current_user.id

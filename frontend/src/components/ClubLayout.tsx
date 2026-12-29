@@ -24,7 +24,7 @@ export default function ClubLayout() {
   const [clubLogo, setClubLogo] = useState<string | undefined>(undefined)
   const [totalAlertas, setTotalAlertas] = useState(0)
 
-  const canEdit = !!(role === 'administrador' || role === 'propietario' || usuario?.es_superadmin)
+  const canEdit = !!(role === 'administrador' || usuario?.es_superadmin)
 
   useEffect(() => {
     if (!clubId) return

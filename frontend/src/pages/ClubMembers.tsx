@@ -14,7 +14,7 @@ interface Miembro {
   id: number
   usuario_id: number
   club_id: number
-  rol: 'administrador' | 'miembro'
+  rol: 'administrador' | 'socio'
   estado: 'activo' | 'pendiente' | 'inactivo'
   fecha_aprobacion?: string
   usuario?: {
@@ -83,7 +83,7 @@ export default function ClubMembers() {
 
   useEffect(() => {
     if (!clubId) return
-    const isAdmin = role === 'administrador' || role === 'propietario' || usuario?.es_superadmin
+    const isAdmin = role === 'administrador' || usuario?.es_superadmin
     if (isAdmin) {
       loadAlertasPorUsuario()
     }
@@ -372,7 +372,7 @@ export default function ClubMembers() {
     }
 
     if (action === 'rol_miembro') {
-      await handleChangeRole(miembro.usuario_id, 'miembro')
+      await handleChangeRole(miembro.usuario_id, 'socio')
       return
     }
 

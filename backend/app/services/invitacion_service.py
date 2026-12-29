@@ -1,5 +1,6 @@
 """Servicio de invitaciones a clubes"""
 from typing import Optional, List
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
 import asyncio
@@ -23,7 +24,7 @@ class InvitacionService:
         db: Session,
         club_id: int,
         email: str,
-        rol: str = "miembro",
+        rol: str = "socio",
         creado_por_id: Optional[int] = None,
         nombre_completo: Optional[str] = None
     ) -> Optional[Invitacion]:
@@ -160,6 +161,15 @@ class InvitacionService:
         db.commit()
         return True
     
+    @staticmethod
+    def anular_pendientes(db: Session, club_id: int, usuario: Usuario) -> None:
+        """Al dar de baja a alguien, que no pueda volver a entrar solo con una invitación antigua."""
+        db.query(Invitacion).filter(
+            Invitacion.club_id == club_id,
+            func.lower(Invitacion.email) == usuario.email.lower().strip(),
+            Invitacion.estado == "pendiente"
+        ).update({"estado": "expirada"}, synchronize_session=False)
+
     @staticmethod
     def rechazar_invitacion(db: Session, token: str) -> bool:
         """Rechaza una invitación"""

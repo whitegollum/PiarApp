@@ -33,7 +33,7 @@ export default function ClubTareas() {
   const [showMenu, setShowMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
-  const esAdmin = role === 'administrador' || role === 'propietario' || usuario?.es_superadmin
+  const esAdmin = role === 'administrador' || usuario?.es_superadmin
 
   const cargarTareas = async () => {
     if (!clubId) return

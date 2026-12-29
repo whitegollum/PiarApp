@@ -29,7 +29,7 @@ export default function EventDetail() {
   const [inscritosCount, setInscritosCount] = useState(0)
   const [lightboxOpen, setLightboxOpen] = useState(false)
 
-  const canEdit = role === 'administrador' || role === 'propietario' || usuario?.es_superadmin
+  const canEdit = role === 'administrador' || usuario?.es_superadmin
 
   useEffect(() => {
     if (!clubId || !eventoId) return

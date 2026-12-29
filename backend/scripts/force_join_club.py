@@ -12,7 +12,7 @@ from app.models.noticia import Noticia
 from app.models.comentario import Comentario
 from app.models.instalacion import ContrasenaInstalacion
 
-def force_join_club(email, club_id, role="miembro"):
+def force_join_club(email, club_id, role="socio"):
     db = SessionLocal()
     try:
         user = db.query(Usuario).filter(Usuario.email == email).first()
@@ -69,5 +69,5 @@ if __name__ == "__main__":
     else:
         email = sys.argv[1]
         club_id = int(sys.argv[2])
-        role = sys.argv[3] if len(sys.argv) > 3 else "miembro"
+        role = sys.argv[3] if len(sys.argv) > 3 else "socio"
         force_join_club(email, club_id, role)

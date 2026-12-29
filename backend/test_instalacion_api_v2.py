@@ -81,7 +81,7 @@ def test_instalacion():
     # 2. Force Join with Python script
     if not force_join(ADMIN_EMAIL, CLUB_ID, "administrador"):
         sys.exit(1)
-    if not force_join(MEMBER_EMAIL, CLUB_ID, "miembro"):
+    if not force_join(MEMBER_EMAIL, CLUB_ID, "socio"):
         sys.exit(1)
 
     # 3. Login to get tokens

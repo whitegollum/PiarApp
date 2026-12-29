@@ -27,7 +27,7 @@ export default function ClubSidebar() {
   if (!clubId) return null
 
   const base = `/clubes/${clubId}`
-  const canEdit = role === 'administrador' || role === 'propietario' || usuario?.es_superadmin
+  const canEdit = role === 'administrador' || usuario?.es_superadmin
 
   const items = [
     { to: base, label: 'Inicio', icon: <Home size={20} />, end: true },

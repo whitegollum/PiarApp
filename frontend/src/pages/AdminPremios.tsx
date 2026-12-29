@@ -24,7 +24,7 @@ export default function AdminPremios() {
     nombre: '', descripcion: '', posicion: 1
   })
 
-  const esAdmin = role === 'administrador' || role === 'propietario' || usuario?.es_superadmin
+  const esAdmin = role === 'administrador' || usuario?.es_superadmin
 
   const cargarPeriodos = async () => {
     if (!clubId) return

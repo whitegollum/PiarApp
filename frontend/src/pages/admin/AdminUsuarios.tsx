@@ -35,12 +35,7 @@ interface ClubBasico {
 
 const ROLES = [
   'administrador',
-  'editor',
-  'moderador',
-  'gestor_eventos',
-  'tesorero',
   'socio',
-  'visitante',
 ]
 
 export default function AdminUsuarios() {

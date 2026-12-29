@@ -8,7 +8,7 @@ from PIL import Image
 from app.config import settings
 from app.main import app
 from app.models.usuario import Usuario
-from app.routes.auth import get_current_user
+from app.dependencies import get_current_user
 
 HTML = b"<script>alert(1)</script>"
 

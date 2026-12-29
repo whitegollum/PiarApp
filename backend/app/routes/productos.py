@@ -7,14 +7,13 @@ from app.database.db import get_db
 from app.models.usuario import Usuario
 from app.models.producto import ProductoAfiliacion
 from app.models.club import Club
-from app.models.miembro_club import MiembroClub
 from app.schemas.producto import (
     ProductoAfiliacionCreate,
     ProductoAfiliacionUpdate,
     ProductoAfiliacionResponse,
     ProductoAfiliacionListResponse
 )
-from app.routes.auth import get_current_user
+from app.dependencies import requiere_admin, requiere_miembro
 
 router = APIRouter()
 
@@ -25,23 +24,10 @@ router = APIRouter()
 async def crear_producto(
     club_id: int,
     producto_create: ProductoAfiliacionCreate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Crear nuevo producto de afiliación (solo administradores)"""
-    
-    # Verificar que el usuario es administrador del club
-    miembro_admin = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.rol == "administrador"
-    ).first()
-    
-    if not miembro_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo administradores pueden crear productos"
-        )
     
     # Verificar que el club existe
     club = db.query(Club).filter(Club.id == club_id).first()
@@ -81,22 +67,10 @@ async def listar_productos_club(
     categoria: Optional[str] = None,
     solo_activos: bool = True,
     solo_destacados: bool = False,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Listar productos de afiliación del club"""
-    
-    # Verificar que el usuario es miembro del club
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id
-    ).first()
-    
-    if not miembro:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes acceso a este club"
-        )
     
     # Construir query
     query = db.query(ProductoAfiliacion).filter(
@@ -129,22 +103,10 @@ async def listar_productos_club(
 async def obtener_producto(
     club_id: int,
     producto_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Obtener detalle de un producto"""
-    
-    # Verificar que el usuario es miembro del club
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id
-    ).first()
-    
-    if not miembro:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes acceso a este club"
-        )
     
     producto = db.query(ProductoAfiliacion).filter(
         ProductoAfiliacion.id == producto_id,
@@ -165,23 +127,10 @@ async def actualizar_producto(
     club_id: int,
     producto_id: int,
     producto_update: ProductoAfiliacionUpdate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Actualizar producto (solo administradores)"""
-    
-    # Verificar que el usuario es administrador
-    miembro_admin = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.rol == "administrador"
-    ).first()
-    
-    if not miembro_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo administradores pueden actualizar productos"
-        )
     
     producto = db.query(ProductoAfiliacion).filter(
         ProductoAfiliacion.id == producto_id,
@@ -209,23 +158,10 @@ async def actualizar_producto(
 async def eliminar_producto(
     club_id: int,
     producto_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Eliminar producto (solo administradores)"""
-    
-    # Verificar que el usuario es administrador
-    miembro_admin = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.rol == "administrador"
-    ).first()
-    
-    if not miembro_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo administradores pueden eliminar productos"
-        )
     
     producto = db.query(ProductoAfiliacion).filter(
         ProductoAfiliacion.id == producto_id,
@@ -246,22 +182,10 @@ async def eliminar_producto(
 async def registrar_click(
     club_id: int,
     producto_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Registrar click en enlace de afiliación (para estadísticas)"""
-    
-    # Verificar que el usuario es miembro
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id
-    ).first()
-    
-    if not miembro:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes acceso a este club"
-        )
     
     producto = db.query(ProductoAfiliacion).filter(
         ProductoAfiliacion.id == producto_id,

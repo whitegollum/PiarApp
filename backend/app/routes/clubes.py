@@ -20,10 +20,10 @@ from app.models.instalacion import ContrasenaInstalacion
 from app.models.socio import Socio
 from app.models.votacion import Votacion
 from app.models.comentario import Comentario
-from app.schemas.club import ClubCreate, ClubUpdate, ClubResponse, MiembroClubResponse, MiembroRolUpdate, MiembroEstadoUpdate
+from app.schemas.club import InvitarMiembrosRequest, ClubCreate, ClubUpdate, ClubResponse, MiembroClubResponse, MiembroRolUpdate, MiembroEstadoUpdate
 from app.schemas.noticia import NoticiaResponse
 from app.services.invitacion_service import InvitacionService
-from app.routes.auth import get_current_user
+from app.dependencies import get_current_user, requiere_admin, requiere_miembro, requiere_superadmin, rol_en_club
 from app.config import settings
 
 router = APIRouter()
@@ -34,16 +34,10 @@ router = APIRouter()
 @router.post("", response_model=ClubResponse)
 async def crear_club(
     club_create: ClubCreate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """Crear nuevo club (Solo Superadmin)"""
-    
-    if not current_user.es_superadmin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo los superadministradores pueden crear clubes"
-        )
     
     # Verificar que el slug sea único
     club_existente = db.query(Club).filter(Club.slug == club_create.slug).first()
@@ -83,29 +77,12 @@ async def crear_club(
 @router.get("/mi-rol/{club_id}", response_model=dict)
 async def obtener_mi_rol(
     club_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Obtener el rol del usuario en un club específico"""
     
-    # 1. Buscar si es miembro directo
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.estado == "activo"
-    ).first()
-    
-    if miembro:
-        return {"rol": miembro.rol}
-        
-    # 2. Si es superadmin global, considerar administrador
-    if current_user.es_superadmin:
-        return {"rol": "administrador"}
-        
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail="No eres miembro de este club"
-    )
+    return {"rol": rol_en_club(db, current_user, club_id)}
 
 
 @router.get("", response_model=list)
@@ -133,22 +110,10 @@ async def listar_clubes_usuario(
 @router.get("/{club_id}", response_model=ClubResponse)
 async def get_club(
     club_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Obtener detalles del club"""
-    
-    # Verificar que el usuario es miembro del club
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id
-    ).first()
-    
-    if not miembro:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes acceso a este club"
-        )
     
     club = db.query(Club).filter(Club.id == club_id).first()
     
@@ -165,23 +130,10 @@ async def get_club(
 async def actualizar_club(
     club_id: int,
     club_update: ClubUpdate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Actualizar detalles del club (solo administradores)"""
-    
-    # Verificar que el usuario es administrador del club
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.rol == "administrador"
-    ).first()
-    
-    if not miembro:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permisos para actualizar este club"
-        )
     
     club = db.query(Club).filter(Club.id == club_id).first()
     
@@ -216,36 +168,17 @@ async def actualizar_club(
 async def listar_miembros(
     club_id: int,
     include_inactivos: bool = False,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """Listar miembros del club"""
     
-    # Verificar que el usuario es miembro del club
-    miembro_usuario = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id
-    ).first()
-    
-    if not miembro_usuario:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes acceso a este club"
-        )
-    
     miembros_query = db.query(MiembroClub).filter(
         MiembroClub.club_id == club_id
     )
-    if not include_inactivos:
+    # Solo un administrador ve a quienes están desactivados
+    if not include_inactivos or rol_en_club(db, current_user, club_id) != "administrador":
         miembros_query = miembros_query.filter(MiembroClub.estado == "activo")
-    else:
-        miembro_admin = db.query(MiembroClub).filter(
-            MiembroClub.usuario_id == current_user.id,
-            MiembroClub.club_id == club_id,
-            MiembroClub.rol == "administrador"
-        ).first()
-        if not miembro_admin:
-            miembros_query = miembros_query.filter(MiembroClub.estado == "activo")
 
     miembros = miembros_query.all()
     
@@ -255,27 +188,14 @@ async def listar_miembros(
 @router.post("/{club_id}/miembros/invitar", response_model=dict)
 async def invitar_miembro(
     club_id: int,
-    invitacion_data: dict,
-    current_user: Usuario = Depends(get_current_user),
+    invitacion_data: InvitarMiembrosRequest,
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Invitar miembro(s) al club (solo administradores). Soporta múltiples emails separados por comas."""
     
-    emails_input = invitacion_data.get("email", "")
-    rol = invitacion_data.get("rol", "miembro")
-    
-    # Verificar que el usuario es administrador del club
-    miembro_admin = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.rol == "administrador"
-    ).first()
-    
-    if not miembro_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo administradores pueden invitar miembros"
-        )
+    emails_input = invitacion_data.email
+    rol = invitacion_data.rol
     
     # Verificar que el club existe
     club = db.query(Club).filter(Club.id == club_id).first()
@@ -334,23 +254,10 @@ async def invitar_miembro(
 @router.get("/{club_id}/miembros/invitaciones", response_model=list)
 async def listar_invitaciones_club(
     club_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Listar invitaciones pendientes del club (solo administradores)"""
-    
-    # Verificar que el usuario es administrador del club
-    miembro_admin = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.rol == "administrador"
-    ).first()
-    
-    if not miembro_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo administradores pueden ver invitaciones"
-        )
     
     invitaciones = InvitacionService.obtener_invitaciones_del_club(db, club_id)
     
@@ -369,23 +276,10 @@ async def listar_invitaciones_club(
 async def remover_miembro(
     club_id: int,
     usuario_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Remover miembro del club (solo administradores)"""
-    
-    # Verificar que el usuario es administrador del club
-    miembro_admin = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.rol == "administrador"
-    ).first()
-    
-    if not miembro_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo administradores pueden remover miembros"
-        )
     
     # Verificar que no intente removerse a sí mismo
     if usuario_id == current_user.id:
@@ -412,6 +306,7 @@ async def remover_miembro(
         )
     
     # Eliminar miembro del club
+    InvitacionService.anular_pendientes(db, club_id, miembro.usuario)
     db.delete(miembro)
     db.commit()
 
@@ -423,21 +318,15 @@ async def actualizar_estado_miembro(
     club_id: int,
     usuario_id: int,
     estado_update: MiembroEstadoUpdate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Actualizar estado de un miembro (solo administradores)"""
 
-    miembro_admin = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.rol == "administrador"
-    ).first()
-
-    if not miembro_admin:
+    if usuario_id == current_user.id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo administradores pueden cambiar el estado"
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No puedes cambiar tu propio estado"
         )
 
     if estado_update.estado not in ["activo", "inactivo"]:
@@ -458,6 +347,8 @@ async def actualizar_estado_miembro(
         )
 
     miembro.estado = estado_update.estado
+    if miembro.estado == "inactivo":
+        InvitacionService.anular_pendientes(db, club_id, miembro.usuario)
     db.commit()
 
     return {"message": "Estado actualizado"}
@@ -468,47 +359,15 @@ async def actualizar_rol_miembro(
     club_id: int,
     usuario_id: int,
     rol_update: MiembroRolUpdate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Actualizar rol de un miembro (solo administradores)"""
-
-    miembro_admin = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.rol == "administrador"
-    ).first()
-
-    if not miembro_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo administradores pueden cambiar roles"
-        )
 
     if usuario_id == current_user.id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No puedes cambiar tu propio rol"
-        )
-
-    allowed_roles = {
-        "propietario",
-        "administrador",
-        "admin",
-        "editor",
-        "moderador",
-        "gestor_eventos",
-        "tesorero",
-        "socio",
-        "miembro",
-        "visitante"
-    }
-
-    rol_normalizado = rol_update.rol.strip().lower()
-    if rol_normalizado not in allowed_roles:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Rol no permitido"
         )
 
     miembro = db.query(MiembroClub).filter(
@@ -527,7 +386,7 @@ async def actualizar_rol_miembro(
             detail="Miembro no encontrado"
         )
 
-    miembro.rol = rol_normalizado
+    miembro.rol = rol_update.rol
     db.commit()
 
     return {
@@ -551,7 +410,7 @@ class RecentContentItem(BaseModel):
 @router.get("/{club_id}/contenido-reciente", response_model=List[RecentContentItem])
 async def obtener_contenido_reciente_club(
     club_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """
@@ -565,18 +424,6 @@ async def obtener_contenido_reciente_club(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Club no encontrado"
-        )
-    
-    # Verificar que el usuario es miembro del club
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.club_id == club_id,
-        MiembroClub.usuario_id == current_user.id
-    ).first()
-    
-    if not miembro and not current_user.es_superadmin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes acceso a este club"
         )
     
     resultado = []
@@ -634,7 +481,7 @@ async def obtener_contenido_reciente_club(
 @router.post("/{club_id}/generar-datos-ejemplo", response_model=dict)
 async def generar_datos_ejemplo(
     club_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """
@@ -666,19 +513,6 @@ async def generar_datos_ejemplo(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Club no encontrado"
-        )
-    
-    # Verificar permisos
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.estado == "activo"
-    ).first()
-    
-    if not miembro or (miembro.rol != "administrador" and not current_user.es_superadmin):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo los administradores del club pueden generar datos de ejemplo"
         )
     
     resultados = {

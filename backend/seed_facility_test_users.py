@@ -111,7 +111,7 @@ def seed_users():
             normal_member = MiembroClub(
                 usuario_id=member_user.id,
                 club_id=club.id,
-                rol="miembro",
+                rol="socio",
                 estado="activo"
             )
             db.add(normal_member)

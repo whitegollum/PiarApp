@@ -4,9 +4,8 @@ from app.database.db import get_db
 from app.models.usuario import Usuario
 from app.models.club import Club
 from app.models.instalacion import ContrasenaInstalacion
-from app.models.miembro_club import MiembroClub
 from app.schemas.instalacion import ContrasenaCreate, ContrasenaResponse, ContrasenaHistory
-from app.routes.auth import get_current_user
+from app.dependencies import requiere_admin, requiere_miembro
 from typing import List
 
 router = APIRouter()
@@ -16,26 +15,13 @@ router = APIRouter()
 @router.get("/clubes/{club_id}/instalacion/password", response_model=ContrasenaResponse)
 async def obtener_contrasena_actual(
     club_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db)
 ):
     """
     Obtener la contraseña actual de las instalaciones.
     Requiere ser miembro activo del club.
     """
-    # Verificar membresía activa
-    miembro_act = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.estado == "activo"
-    ).first()
-
-    if not miembro_act:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Debes ser miembro activo del club para ver la contraseña"
-        )
-    
     # Buscar la última contraseña activa de ese club
     contrasena = db.query(ContrasenaInstalacion).filter(
         ContrasenaInstalacion.club_id == club_id,
@@ -55,7 +41,7 @@ async def obtener_contrasena_actual(
 async def crear_contrasena(
     club_id: int,
     contrasena_data: ContrasenaCreate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """
@@ -63,18 +49,6 @@ async def crear_contrasena(
     (Solo Admin/Owner)
     """
 
-    # Verificar rol
-    miembro_admin = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id
-    ).first()
-
-    if not miembro_admin or miembro_admin.rol not in ["administrador", "propietario"]:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permisos de administrador"
-        )
-    
     # Desactivar contraseñas antiguas del club
     db.query(ContrasenaInstalacion).filter(
         ContrasenaInstalacion.club_id == club_id,
@@ -100,24 +74,13 @@ async def crear_contrasena(
 @router.get("/clubes/{club_id}/instalacion/history", response_model=List[ContrasenaHistory])
 async def historial_contrasenas(
     club_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """
     Listar historial de contraseñas (auditoría).
     (Solo Admin/Owner)
     """
-    
-    miembro_admin = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == current_user.id,
-        MiembroClub.club_id == club_id
-    ).first()
-
-    if not miembro_admin or miembro_admin.rol not in ["administrador", "propietario"]:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo administradores pueden ver el historial"
-        )
     
     return db.query(ContrasenaInstalacion).filter(
         ContrasenaInstalacion.club_id == club_id

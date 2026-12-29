@@ -7,7 +7,6 @@ from datetime import datetime
 from app.database.db import get_db
 from app.models.usuario import Usuario
 from app.models.club import Club
-from app.models.miembro_club import MiembroClub
 from app.models.alerta import Alerta
 from app.schemas.alerta import (
     AlertaResponse,
@@ -19,22 +18,9 @@ from app.schemas.alerta import (
     UsuarioAlertaInfo
 )
 from app.services.alerta_service import AlertaService
-from app.routes.auth import get_current_user
+from app.dependencies import exigir_admin, get_current_user, requiere_admin
 
 router = APIRouter()
-
-
-def verificar_es_admin(db: Session, usuario_id: int, club_id: int) -> bool:
-    """Verificar si el usuario es admin del club"""
-    miembro = db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == usuario_id,
-        MiembroClub.club_id == club_id
-    ).first()
-    
-    if not miembro:
-        return False
-    
-    return miembro.rol in ["administrador", "propietario"]
 
 
 # ==================== ALERTAS DEL CLUB ====================
@@ -49,7 +35,7 @@ async def obtener_alertas_club(
     usuario_id: Optional[int] = None,
     limit: int = 100,
     offset: int = 0,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """
@@ -62,13 +48,6 @@ async def obtener_alertas_club(
     - estado: activa, resuelta, ignorada
     - usuario_id: filtrar por usuario específico
     """
-    # Verificar permisos: Superadmin o admin del club
-    if not current_user.es_superadmin and not verificar_es_admin(db, current_user.id, club_id):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permisos para ver las alertas de este club"
-        )
-    
     # Obtener alertas
     alertas, total = AlertaService.obtener_alertas_club(
         db=db,
@@ -94,20 +73,13 @@ async def obtener_alertas_club(
 @router.get("/clubs/{club_id}/alertas/count", response_model=AlertaCountResponse)
 async def obtener_contador_alertas(
     club_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """
     Obtener contador de alertas activas por severidad (Solo admins o superadmins)
     Útil para mostrar badge con número de alertas
     """
-    # Verificar permisos: Superadmin o admin del club
-    if not current_user.es_superadmin and not verificar_es_admin(db, current_user.id, club_id):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permisos para ver las alertas de este club"
-        )
-    
     contador = AlertaService.obtener_contador_alertas(db, club_id)
     
     return AlertaCountResponse(**contador)
@@ -116,20 +88,13 @@ async def obtener_contador_alertas(
 @router.post("/clubs/{club_id}/alertas/generar")
 async def generar_alertas_club(
     club_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """
     Generar/actualizar alertas de documentación para el club (Solo admins o superadmins)
     Este endpoint debe ejecutarse periódicamente (diario) o puede ser manual
     """
-    # Verificar permisos: Superadmin o admin del club
-    if not current_user.es_superadmin and not verificar_es_admin(db, current_user.id, club_id):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permisos para generar alertas de este club"
-        )
-    
     # Verificar que el club existe
     club = db.query(Club).filter(Club.id == club_id).first()
     if not club:
@@ -172,11 +137,7 @@ async def resolver_alerta(
         )
     
     # Verificar permisos: Superadmin o admin del club
-    if not current_user.es_superadmin and not verificar_es_admin(db, current_user.id, alerta.club_id):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permisos para gestionar alertas de este club"
-        )
+    exigir_admin(db, current_user, alerta.club_id)
     
     # Resolver o ignorar
     if request.accion == "resolver":
@@ -222,17 +183,10 @@ async def obtener_mis_alertas(
 @router.get("/clubs/{club_id}/alertas/config", response_model=AlertasConfigResponse)
 async def obtener_config_alertas(
     club_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Obtener configuración de alertas del club (Solo admins o superadmins)"""
-    # Verificar permisos: Superadmin o admin del club
-    if not current_user.es_superadmin and not verificar_es_admin(db, current_user.id, club_id):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permisos para ver la configuración de este club"
-        )
-    
     club = db.query(Club).filter(Club.id == club_id).first()
     if not club:
         raise HTTPException(
@@ -252,17 +206,10 @@ async def obtener_config_alertas(
 async def actualizar_config_alertas(
     club_id: int,
     config: AlertasConfigUpdate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db)
 ):
     """Actualizar configuración de alertas del club (Solo admins o superadmins)"""
-    # Verificar permisos: Superadmin o admin del club
-    if not current_user.es_superadmin and not verificar_es_admin(db, current_user.id, club_id):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permisos para modificar la configuración de este club"
-        )
-    
     club = db.query(Club).filter(Club.id == club_id).first()
     if not club:
         raise HTTPException(

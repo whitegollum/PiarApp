@@ -8,28 +8,15 @@ from app.database.db import get_db
 from app.models.socio import Socio
 from app.models.club import Club
 from app.models.usuario import Usuario
-from app.models.miembro_club import MiembroClub
 from app.schemas.socio import SocioCreate, SocioUpdate, SocioResponse
-from app.routes.auth import get_current_user
+from app.dependencies import get_current_user, rol_en_club
 
 router = APIRouter()
 
 
-def _rol_activo(db: Session, user: Usuario, club_id: int) -> Optional[str]:
-    """Rol en el club, o None si no pertenece o está desactivado. Un superadmin cuenta como administrador."""
-    if user.es_superadmin:
-        return "administrador"
-    fila = db.query(MiembroClub.rol).filter(
-        MiembroClub.club_id == club_id,
-        MiembroClub.usuario_id == user.id,
-        MiembroClub.estado == "activo"
-    ).first()
-    return fila.rol if fila else None
-
-
 def _exigir_gestion(db: Session, user: Usuario, club_id: int, titular_id: Optional[int] = None):
     """Administrador del club o, si se indica, el propio titular mientras siga activo en él."""
-    rol = _rol_activo(db, user, club_id)
+    rol = rol_en_club(db, user, club_id)
     if rol == "administrador" or (rol and titular_id == user.id):
         return
     raise HTTPException(
@@ -41,7 +28,7 @@ def _exigir_gestion(db: Session, user: Usuario, club_id: int, titular_id: Option
 def _socio_visible(db: Session, user: Usuario, socio_id: int) -> tuple[Socio, Optional[str]]:
     """Socio y rol de quien lo pide. Fuera de su club, la respuesta es la misma que si no existiera."""
     socio = db.query(Socio).filter(Socio.id == socio_id).first()
-    rol = _rol_activo(db, user, socio.club_id) if socio else None
+    rol = rol_en_club(db, user, socio.club_id) if socio else None
     if not socio or not (rol or socio.usuario_id == user.id):
         raise HTTPException(status_code=404, detail="Socio no encontrado")
     return socio, rol
@@ -63,7 +50,7 @@ async def listar_socios(
     current_user: Usuario = Depends(get_current_user)
 ):
     """Listar socios de un club especifico"""
-    rol = _rol_activo(db, current_user, club_id)
+    rol = rol_en_club(db, current_user, club_id)
     if not rol:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No tienes acceso a este club")
 

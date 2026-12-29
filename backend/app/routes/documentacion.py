@@ -9,7 +9,7 @@ from app.database.db import get_db
 from app.models.documentacion_reglamentaria import DocumentacionReglamentaria
 from app.models.miembro_club import MiembroClub
 from app.models.usuario import Usuario
-from app.routes.auth import get_current_user
+from app.dependencies import get_current_user
 from app.schemas.documentacion import DocumentacionResponse
 
 router = APIRouter()
@@ -38,7 +38,7 @@ def _verificar_acceso(db: Session, solicitante: Usuario, titular_id: int) -> Non
     clubes_del_titular = select(MiembroClub.club_id).where(MiembroClub.usuario_id == titular_id)
     es_admin = db.query(MiembroClub).filter(
         MiembroClub.usuario_id == solicitante.id,
-        MiembroClub.rol.in_(["administrador", "propietario"]),
+        MiembroClub.rol == "administrador",
         MiembroClub.estado == "activo",
         MiembroClub.club_id.in_(clubes_del_titular),
     ).first()

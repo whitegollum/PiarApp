@@ -19,9 +19,11 @@ from app.models.votacion import Votacion
 from app.models.comentario import Comentario
 from app.schemas.system_config import EmailConfigUpdate, EmailConfigResponse, TestEmailRequest
 from app.schemas.backup import BackupConfigSchema, BackupInfo, BackupListResponse, BackupCreateResponse, BackupRestoreResponse
-from app.routes.auth import get_current_user
+from app.dependencies import requiere_superadmin
 from app.services.email_service import EmailService
 from app.services import data_transfer
+from app.services.invitacion_service import InvitacionService
+from app.schemas.club import RolClub
 from app.config import settings
 from pathlib import Path
 from datetime import datetime
@@ -83,12 +85,9 @@ def get_email_config(db: Session) -> SystemConfig:
 @router.post("/clubes/{club_id}/delete")
 async def delete_club_endpoint(
     club_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
-    if not current_user.es_superadmin:
-        raise HTTPException(status_code=403, detail="Requiere privilegios de superadministrador")
-    
     club = db.query(Club).filter(Club.id == club_id).first()
     if not club:
         raise HTTPException(status_code=404, detail="Club no encontrado")
@@ -128,12 +127,9 @@ async def delete_club_endpoint(
 
 @router.get("/config/email", response_model=EmailConfigResponse)
 def get_email_configuration(
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
-    if not current_user.es_superadmin:
-        raise HTTPException(status_code=403, detail="Requiere privilegios de superadministrador")
-    
     config = get_email_config(db)
     # Mask password for security
     response_data = EmailConfigResponse.model_validate(config)
@@ -143,12 +139,9 @@ def get_email_configuration(
 @router.put("/config/email", response_model=EmailConfigResponse)
 def update_email_configuration(
     config_update: EmailConfigUpdate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
-    if not current_user.es_superadmin:
-        raise HTTPException(status_code=403, detail="Requiere privilegios de superadministrador")
-    
     db_config = get_email_config(db)
     
     # Update fields
@@ -174,12 +167,9 @@ def update_email_configuration(
 @router.post("/config/test-email")
 async def send_test_email(
     test_request: TestEmailRequest,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
-    if not current_user.es_superadmin:
-        raise HTTPException(status_code=403, detail="Requiere privilegios de superadministrador")
-    
     config = db.query(SystemConfig).first()
     if not config or not config.smtp_server:
         raise HTTPException(
@@ -242,19 +232,13 @@ async def send_test_email(
 
 @router.post("/database/check")
 async def check_database_schema(
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """
     Verificar si hay migraciones de Alembic pendientes (dry-run)
     Solo superadmin
     """
-    if not current_user.es_superadmin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Requiere privilegios de superadministrador"
-        )
-
     try:
         from app.database.migrations import get_migration_state
         state = get_migration_state()
@@ -290,7 +274,7 @@ async def check_database_schema(
 
 @router.post("/database/migrate")
 async def migrate_database_schema(
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """
@@ -298,12 +282,6 @@ async def migrate_database_schema(
     ¡PRECAUCIÓN! Esta operación modifica el esquema de la base de datos
     Solo superadmin
     """
-    if not current_user.es_superadmin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Requiere privilegios de superadministrador"
-        )
-
     try:
         from app.database.migrations import get_migration_state, run_migrations
         antes = get_migration_state()
@@ -329,19 +307,13 @@ async def migrate_database_schema(
 
 @router.get("/database/status")
 async def get_database_status(
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """
     Obtener estado general de la base de datos
     Solo superadmin
     """
-    if not current_user.es_superadmin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Requiere privilegios de superadministrador"
-        )
-    
     try:
         # Obtener información básica de la BD
         from app.models import Usuario, Club, Noticia, Evento
@@ -417,19 +389,13 @@ def _resolve_backup_path(filename: str) -> Path:
 
 @router.post("/database/backup", response_model=BackupCreateResponse)
 async def create_database_backup(
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """
     Crear un backup manual (export lógico JSON, agnóstico al motor)
     Solo superadmin
     """
-    if not current_user.es_superadmin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Requiere privilegios de superadministrador"
-        )
-
     try:
         backup_path = data_transfer.create_backup_file(db)
         file_size_mb = backup_path.stat().st_size / (1024 * 1024)
@@ -450,19 +416,13 @@ async def create_database_backup(
 
 @router.get("/database/backups", response_model=BackupListResponse)
 async def list_database_backups(
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """
     Listar todos los backups disponibles
     Solo superadmin
     """
-    if not current_user.es_superadmin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Requiere privilegios de superadministrador"
-        )
-
     try:
         backup_files = data_transfer.list_backup_files()
 
@@ -498,19 +458,13 @@ async def list_database_backups(
 @router.get("/database/backups/{filename}")
 async def download_backup(
     filename: str,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """
     Descargar un archivo de backup específico
     Solo superadmin
     """
-    if not current_user.es_superadmin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Requiere privilegios de superadministrador"
-        )
-
     try:
         backup_path = _resolve_backup_path(filename)
 
@@ -538,19 +492,13 @@ async def download_backup(
 @router.delete("/database/backups/{filename}")
 async def delete_backup(
     filename: str,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """
     Eliminar un archivo de backup
     Solo superadmin
     """
-    if not current_user.es_superadmin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Requiere privilegios de superadministrador"
-        )
-
     try:
         backup_path = _resolve_backup_path(filename)
 
@@ -579,7 +527,7 @@ async def delete_backup(
 @router.post("/database/restore", response_model=BackupRestoreResponse)
 async def restore_database_backup(
     file: UploadFile = File(...),
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """
@@ -588,12 +536,6 @@ async def restore_database_backup(
     Se crea automáticamente un backup de seguridad previo. No requiere reiniciar.
     Solo superadmin
     """
-    if not current_user.es_superadmin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Requiere privilegios de superadministrador"
-        )
-
     import json
 
     try:
@@ -634,19 +576,13 @@ async def restore_database_backup(
 
 @router.get("/database/backup-config", response_model=BackupConfigSchema)
 async def get_backup_config(
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """
     Obtener configuración de backups automáticos
     Solo superadmin
     """
-    if not current_user.es_superadmin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Requiere privilegios de superadministrador"
-        )
-    
     # Asegurar que existen las columnas de backup ANTES de hacer queries
     ensure_backup_columns(db)
     
@@ -675,19 +611,13 @@ async def get_backup_config(
 @router.put("/database/backup-config", response_model=BackupConfigSchema)
 async def update_backup_config(
     backup_config: BackupConfigSchema,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """
     Actualizar configuración de backups automáticos
     Solo superadmin
     """
-    if not current_user.es_superadmin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Requiere privilegios de superadministrador"
-        )
-    
     try:
         # Asegurar que existen las columnas de backup ANTES de hacer queries
         ensure_backup_columns(db)
@@ -737,19 +667,13 @@ def _cleanup_old_backups(max_archivos: int):
 
 @router.get("/scheduler/status")
 async def get_scheduler_status(
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """
     Obtener estado del scheduler de tareas programadas
     Solo superadmin
     """
-    if not current_user.es_superadmin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Requiere privilegios de superadministrador"
-        )
-    
     try:
         from app.services.scheduler_service import SchedulerService
         
@@ -785,13 +709,10 @@ def ensure_afiliacion_columns(db: Session) -> None:
 
 @router.get("/config/afiliacion")
 async def get_afiliacion_config(
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """Obtener configuración de afiliación — solo superadmin"""
-    if not current_user.es_superadmin:
-        raise HTTPException(status_code=403, detail="Requiere privilegios de superadministrador")
-
     ensure_afiliacion_columns(db)
     config = db.query(SystemConfig).first()
 
@@ -813,13 +734,10 @@ async def get_afiliacion_config(
 @router.put("/config/afiliacion")
 async def update_afiliacion_config(
     data: dict,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """Actualizar configuración de afiliación — solo superadmin"""
-    if not current_user.es_superadmin:
-        raise HTTPException(status_code=403, detail="Requiere privilegios de superadministrador")
-
     ensure_afiliacion_columns(db)
     config = db.query(SystemConfig).first()
     if not config:
@@ -846,13 +764,10 @@ async def update_afiliacion_config(
 
 @router.get("/config/afiliacion/stats")
 async def get_afiliacion_stats(
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db)
 ):
     """Obtener estadísticas de productos de afiliación — solo superadmin"""
-    if not current_user.es_superadmin:
-        raise HTTPException(status_code=403, detail="Requiere privilegios de superadministrador")
-
     from sqlalchemy import func
 
     # Total clicks y productos
@@ -967,15 +882,7 @@ class UsuarioAdminUpdate(BaseModel):
 
 class AsociarClubRequest(BaseModel):
     club_id: int
-    rol: str = "socio"
-
-
-def _require_superadmin(current_user: Usuario) -> None:
-    if not current_user.es_superadmin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Requiere privilegios de superadministrador"
-        )
+    rol: RolClub = "socio"
 
 
 def _serializar_usuario(usuario: Usuario, db: Session) -> UsuarioAdminResponse:
@@ -1009,12 +916,10 @@ def _serializar_usuario(usuario: Usuario, db: Session) -> UsuarioAdminResponse:
 
 @router.get("/usuarios", response_model=List[UsuarioAdminResponse])
 async def listar_usuarios(
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db),
 ):
     """Listar todos los usuarios con los clubes a los que pertenecen — solo superadmin"""
-    _require_superadmin(current_user)
-
     usuarios = db.query(Usuario).order_by(Usuario.nombre_completo).all()
     return [_serializar_usuario(u, db) for u in usuarios]
 
@@ -1023,12 +928,10 @@ async def listar_usuarios(
 async def actualizar_usuario(
     usuario_id: int,
     datos: UsuarioAdminUpdate,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db),
 ):
     """Actualizar características básicas de un usuario (activar/desactivar, etc.) — solo superadmin"""
-    _require_superadmin(current_user)
-
     usuario = db.query(Usuario).filter(Usuario.id == usuario_id).first()
     if not usuario:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
@@ -1053,12 +956,10 @@ async def actualizar_usuario(
 async def asociar_usuario_club(
     usuario_id: int,
     datos: AsociarClubRequest,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db),
 ):
     """Asociar un usuario a un club — solo superadmin"""
-    _require_superadmin(current_user)
-
     usuario = db.query(Usuario).filter(Usuario.id == usuario_id).first()
     if not usuario:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
@@ -1077,7 +978,7 @@ async def asociar_usuario_club(
     miembro = MiembroClub(
         usuario_id=usuario_id,
         club_id=datos.club_id,
-        rol=datos.rol or "socio",
+        rol=datos.rol,
         estado="activo",
         fecha_aprobacion=datetime.utcnow(),
         aprobado_por_id=current_user.id,
@@ -1092,12 +993,10 @@ async def asociar_usuario_club(
 async def retirar_usuario_club(
     usuario_id: int,
     club_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db),
 ):
     """Retirar un usuario de un club — solo superadmin"""
-    _require_superadmin(current_user)
-
     usuario = db.query(Usuario).filter(Usuario.id == usuario_id).first()
     if not usuario:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
@@ -1109,6 +1008,7 @@ async def retirar_usuario_club(
     if not miembro:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="El usuario no pertenece a este club")
 
+    InvitacionService.anular_pendientes(db, club_id, usuario)
     db.delete(miembro)
     db.commit()
     db.refresh(usuario)

@@ -1,6 +1,5 @@
 """Endpoints de autenticación"""
 from fastapi import APIRouter, HTTPException, Depends, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from typing import Optional
@@ -12,6 +11,7 @@ from pathlib import Path
 
 from app.config import settings
 from app.database.db import get_db
+from app.dependencies import get_current_user
 from app.models.usuario import Usuario
 from app.models.invitacion import Invitacion
 from app.models.club import Club
@@ -26,59 +26,8 @@ from app.services.google_oauth_service import GoogleOAuthService
 from app.services.invitacion_service import InvitacionService
 from app.services.email_service import EmailService
 from app.utils.security import AuthUtils
-from app.utils.security import AuthUtils
 
 router = APIRouter()
-
-# Esquema de OAuth2 para Swagger
-# auto_error=False: por defecto responde 403 sin sesión, y lo correcto es 401
-security = HTTPBearer(auto_error=False)
-
-
-# ==================== FUNCIONES AUXILIARES ====================
-
-async def oauth2_scheme(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)):
-    """Extrae el token del header Authorization"""
-    if not credentials:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Inicia sesión para continuar",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    return credentials.credentials
-
-
-async def get_current_user(
-    token: str = Depends(oauth2_scheme),
-    db: Session = Depends(get_db)
-) -> Usuario:
-    """Obtiene el usuario actual desde el token JWT"""
-    
-    token_data = AuthService.validar_token(token)
-    
-    if not token_data:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token inválido",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    
-    usuario = AuthService.obtener_usuario_por_id(db, token_data.user_id)
-    
-    if not usuario:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Usuario no encontrado"
-        )
-    
-    if not usuario.activo:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Usuario desactivado"
-        )
-    
-    return usuario
-
 
 # ==================== REGISTRO ====================
 

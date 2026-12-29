@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.database.db import get_db
 from app.models.usuario import Usuario
-from .dependencies import get_current_superadmin
+from app.dependencies import requiere_superadmin
 from . import storage, persona_loader
 from .schemas import AgentConfigIn, AgentConfigOut, ProviderModelInfo, PersonaFile
 from .providers import get_provider
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/agent", tags=["Agent Admin"])
 
 @router.get("/config", response_model=AgentConfigOut)
 async def get_config(
-    _: Usuario = Depends(get_current_superadmin),
+    _: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db),
 ):
     cfg = storage.get_agent_config(db)
@@ -24,7 +24,7 @@ async def get_config(
 @router.put("/config", response_model=AgentConfigOut)
 async def update_config(
     payload: AgentConfigIn,
-    admin: Usuario = Depends(get_current_superadmin),
+    admin: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db),
 ):
     cfg = storage.get_agent_config(db)
@@ -39,7 +39,7 @@ async def update_config(
 @router.get("/providers/{provider}/models", response_model=list[ProviderModelInfo])
 async def list_provider_models(
     provider: str,
-    _: Usuario = Depends(get_current_superadmin),
+    _: Usuario = Depends(requiere_superadmin),
 ):
     try:
         p = get_provider(provider)
@@ -51,7 +51,7 @@ async def list_provider_models(
 @router.get("/persona/{filename}")
 async def get_persona_file(
     filename: str,
-    _: Usuario = Depends(get_current_superadmin),
+    _: Usuario = Depends(requiere_superadmin),
 ):
     try:
         return {"name": filename, "content": persona_loader.read_persona_file(filename)}
@@ -63,7 +63,7 @@ async def get_persona_file(
 async def update_persona_file(
     filename: str,
     payload: PersonaFile,
-    _: Usuario = Depends(get_current_superadmin),
+    _: Usuario = Depends(requiere_superadmin),
 ):
     try:
         persona_loader.write_persona_file(filename, payload.content)
@@ -79,7 +79,7 @@ class DeviceCodePollRequest(BaseModel):
 
 
 @router.post("/oauth/openai/start")
-async def openai_oauth_start(_: Usuario = Depends(get_current_superadmin)):
+async def openai_oauth_start(_: Usuario = Depends(requiere_superadmin)):
     """Inicia flujo OAuth PKCE contra OpenAI (Codex CLI).
     Devuelve {authorization_url, state, redirect_uri, expires_in}.
     El admin debe abrir authorization_url en su navegador.
@@ -109,7 +109,7 @@ class OAuthCompleteRequest(BaseModel):
 @router.post("/oauth/openai/complete")
 async def openai_oauth_complete(
     payload: OAuthCompleteRequest,
-    _: Usuario = Depends(get_current_superadmin),
+    _: Usuario = Depends(requiere_superadmin),
 ):
     """Completa el flujo OAuth recibiendo la URL de callback pegada por el admin.
     El frontend envía la URL completa de localhost:1455/auth/callback?code=...&state=...
@@ -135,7 +135,7 @@ async def openai_oauth_complete(
 
 @router.post("/oauth/openai/poll")
 async def openai_oauth_poll(
-    _: Usuario = Depends(get_current_superadmin),
+    _: Usuario = Depends(requiere_superadmin),
 ):
     """Polling para detectar si el flujo OAuth completó.
     Devuelve {"status": "no_flow" | "pending" | "complete" | "error"}.
@@ -148,7 +148,7 @@ async def openai_oauth_poll(
 
 
 @router.post("/oauth/copilot/start")
-async def copilot_oauth_start(_: Usuario = Depends(get_current_superadmin)):
+async def copilot_oauth_start(_: Usuario = Depends(requiere_superadmin)):
     """Inicia device-code flow contra GitHub para Copilot.
     Devuelve {device_code, user_code, verification_uri, expires_in, interval}.
     El admin debe abrir verification_uri e introducir user_code.
@@ -163,7 +163,7 @@ async def copilot_oauth_start(_: Usuario = Depends(get_current_superadmin)):
 @router.post("/oauth/copilot/poll")
 async def copilot_oauth_poll(
     payload: DeviceCodePollRequest,
-    _: Usuario = Depends(get_current_superadmin),
+    _: Usuario = Depends(requiere_superadmin),
 ):
     """Polling para detectar autorización completada contra GitHub/Copilot.
     Devuelve {"status": "pending" | "complete" | "expired" | "error"}.

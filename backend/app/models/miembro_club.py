@@ -22,7 +22,7 @@ class MiembroClub(Base):
         String(50),
         default="socio",
         nullable=False
-        # Valores: propietario, admin, editor, moderador, gestor_eventos, tesorero, socio, visitante
+        # Valores: administrador, socio
     )
     
     # Estado de membresía
@@ -30,7 +30,7 @@ class MiembroClub(Base):
         String(20),
         default="pendiente",
         nullable=False
-        # Valores: activo, pendiente, suspendido
+        # Valores: activo, inactivo, pendiente. Solo "activo" da acceso
     )
     
     # Auditoría

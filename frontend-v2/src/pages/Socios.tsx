@@ -13,7 +13,7 @@ import { fotoDe } from './Canales'
 
 type Tab = 'activos' | 'inactivos' | 'pendientes'
 interface Inv { email: string; estado: string; rol: string }
-const rolDe = (m: Miembro) => m.rol === 'administrador' ? 'Administrador' : 'Miembro'
+const rolDe = (m: Miembro) => m.rol === 'administrador' ? 'Administrador' : 'Socio'
 
 export default function Socios() {
   const { ruta, base, id, admin, recargarSocios, socioDe } = useClub()
@@ -54,7 +54,7 @@ export default function Socios() {
       <div className="g8 mt">
         {(admin || sel.usuario_id === yo.id) && <button type="button" className="btn a w" onClick={() => setFicha(true)}>{s ? 'Editar ficha' : 'Crear ficha de socio'}</button>}
         {admin && sel.usuario_id !== yo.id && <>
-          {sel.estado === 'activo' && <button type="button" className="btn w" disabled={ocupado} onClick={async () => { const a = sel.rol === 'administrador'; if (await pregunta(a ? `${nombre(sel)} dejará de administrar el club.` : `${nombre(sel)} podrá gestionar todo el club.`, a ? 'Quitar permisos' : 'Hacer administrador')) cambiar(() => api.put(`${ruta}/miembros/${sel.usuario_id}/rol`, { rol: a ? 'miembro' : 'administrador' }), 'Permisos cambiados') }}>{sel.rol === 'administrador' ? 'Quitar de administrador' : 'Hacer administrador'}</button>}
+          {sel.estado === 'activo' && <button type="button" className="btn w" disabled={ocupado} onClick={async () => { const a = sel.rol === 'administrador'; if (await pregunta(a ? `${nombre(sel)} dejará de administrar el club.` : `${nombre(sel)} podrá gestionar todo el club.`, a ? 'Quitar permisos' : 'Hacer administrador')) cambiar(() => api.put(`${ruta}/miembros/${sel.usuario_id}/rol`, { rol: a ? 'socio' : 'administrador' }), 'Permisos cambiados') }}>{sel.rol === 'administrador' ? 'Quitar de administrador' : 'Hacer administrador'}</button>}
           {sel.rol !== 'administrador' && <button type="button" className="btn w" disabled={ocupado} onClick={() => cambiar(() => api.put(`${ruta}/miembros/${sel.usuario_id}/estado`, { estado: sel.estado === 'activo' ? 'inactivo' : 'activo' }), sel.estado === 'activo' ? 'Desactivado' : 'Activado')}>{sel.estado === 'activo' ? 'Desactivar' : 'Activar'}</button>}
           {s && <button type="button" className="btn r w" disabled={ocupado} onClick={async () => { if (await pregunta(`Se borrarán los datos y la foto de socio de ${nombre(sel)}. Seguirá siendo miembro. No se puede deshacer.`, 'Borrar ficha')) cambiar(() => api.del(`/socios/${s.id}`), 'Ficha borrada') }}>Borrar ficha de socio</button>}
           {sel.estado !== 'activo' && <button type="button" className="btn r w" disabled={ocupado} onClick={async () => { if (await pregunta(`${nombre(sel)} perderá el acceso al club.`, 'Quitar') && await cambiar(() => api.del(`${ruta}/miembros/${sel.usuario_id}`), 'Ya no está en el club')) setUid(null) }}>Quitar del club</button>}

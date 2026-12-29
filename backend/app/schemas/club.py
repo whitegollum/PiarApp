@@ -1,6 +1,6 @@
 """Esquemas para Club"""
 from pydantic import BaseModel, ConfigDict, Field
-from typing import Optional
+from typing import Literal, Optional
 from datetime import datetime
 
 
@@ -63,15 +63,25 @@ class ClubResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# Los únicos roles que existen en un club
+RolClub = Literal["administrador", "socio"]
+
+
 class MiembroClubCreate(BaseModel):
     """Crear miembro del club"""
     usuario_id: int
-    rol: str = "miembro"
+    rol: RolClub = "socio"
 
 
 class MiembroRolUpdate(BaseModel):
     """Actualizar rol de miembro"""
-    rol: str = Field(..., min_length=3, max_length=50)
+    rol: RolClub
+
+
+class InvitarMiembrosRequest(BaseModel):
+    """Invitar a una o varias personas"""
+    email: str = ""  # Varios, separados por comas
+    rol: RolClub = "socio"
 
 
 class MiembroEstadoUpdate(BaseModel):

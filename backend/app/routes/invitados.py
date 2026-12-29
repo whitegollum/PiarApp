@@ -8,8 +8,7 @@ from sqlalchemy.orm import Session
 from app.database.db import get_db
 from app.models.usuario import Usuario
 from app.models.club import Club
-from app.models.miembro_club import MiembroClub
-from app.routes.auth import get_current_user
+from app.dependencies import requiere_miembro
 from app.services.nombre_generator import generar_nombre_cerdo
 from app.services.canal_service import CanalService, TOTAL_CANALES
 from app.services.invitado_service import InvitadoService
@@ -24,14 +23,6 @@ from app.schemas.invitado import (
 from app.config import settings
 
 router = APIRouter()
-
-
-def _verificar_es_miembro(db: Session, usuario_id: int, club_id: int) -> bool:
-    return db.query(MiembroClub).filter(
-        MiembroClub.usuario_id == usuario_id,
-        MiembroClub.club_id == club_id,
-        MiembroClub.estado == "activo",
-    ).first() is not None
 
 
 def _get_sesion_o_404(db: Session, token: str, club_id: int):
@@ -49,13 +40,10 @@ def _get_sesion_o_404(db: Session, token: str, club_id: int):
 @router.get("/clubes/{club_id}/qr-invitado", response_model=QRInvitadoResponse)
 async def obtener_qr_invitado(
     club_id: int,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_miembro),
     db: Session = Depends(get_db),
 ):
     """Devuelve el token QR del club (lo genera si no existe). Requiere ser miembro."""
-    if not current_user.es_superadmin and not _verificar_es_miembro(db, current_user.id, club_id):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No eres miembro de este club")
-
     club = db.query(Club).filter(Club.id == club_id).first()
     if not club:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Club no encontrado")

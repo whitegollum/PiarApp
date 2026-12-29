@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from app.database.db import get_db
-from app.routes.auth import get_current_user
+from app.dependencies import get_current_user
 from app.models.usuario import Usuario
 from . import service, storage
 from .schemas import MessageIn, ChatResponse, MessageOut, SessionSummary

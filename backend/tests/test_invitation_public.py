@@ -49,7 +49,7 @@ def _create_invitation(club_id: int, creador_id: int) -> str:
             club_id=club_id,
             email=f"invite-{uuid.uuid4().hex[:8]}@example.com",
             usuario_id=None,
-            rol="miembro",
+            rol="socio",
             token=token,
             estado="pendiente",
             creado_por_id=creador_id,

@@ -1,1 +1,1 @@
-# Agent module - native LLM agent replacing OpenClaw
+# Agent module - native LLM agent

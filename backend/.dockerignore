@@ -4,3 +4,5 @@ venv
 .git
 .vscode
 .env
+
+data/agent/.*.json

@@ -40,7 +40,7 @@
 | CU-034 | Landing invitacion muestra email | 🟢 | OK |
 | CU-035 | Google OAuth code flow (Backend) | 🟢 | OK |
 | CU-036 | Google OAuth login (Frontend) | ⏳ | Pendiente |
-| CU-037 | Chat con Asistente (OpenClaw) | 🟢 | OK |
+| CU-037 | Chat con Asistente | 🟡 | Sin prueba automática |
 | CU-038 | Cambiar estado miembro (Admin) | ⏳ | Pendiente |
 | CU-039 | Acciones por rol en Miembros (UI) | ⏳ | Pendiente |
 | CU-040 | Listar miembros incluyendo inactivos | ⏳ | Pendiente |
@@ -1342,12 +1342,11 @@
 
 ##  MÓDULO 6: INTELIGENCIA ARTIFICIAL
 
-### CU-037: Chat con Asistente (OpenClaw)
+### CU-037: Chat con Asistente
 **Módulo:** IA
 **Descripción:** Usuario envía un mensaje al asistente y recibe respuesta
 **Precondiciones:**
-- Backend configurado con credenciales OpenClaw válidas
-- Servidor OpenClaw accesible
+- Proveedor de IA configurado en el panel de administración
 
 **Pasos:**
 1. Login en la aplicación
@@ -1359,13 +1358,10 @@
 -  Mensaje del usuario aparece en el chat
 -  Indicador de 'Escribiendo...' visible
 -  Respuesta del bot se recibe y renderiza correctamente
--  No hay errores de conexión WebSocket en consola del backend
+-  No hay errores en consola del backend
 
-**Status:**  OK
-**Resultado Actual:**  Integración probada con tests de integración (test_openclaw.py) y manual
-**Notas:** Configurado en modo Gateway Client con autenticación por contraseña.
-
-**Notas:** Configurado en modo Gateway Client con autenticación por contraseña.
+**Status:** 🟡 Pendiente de repetir
+**Resultado Actual:** El resultado anterior era de la integración con OpenClaw, ya retirada. El agente actual no tiene prueba automática.
 
 ---
 

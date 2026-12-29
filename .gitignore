@@ -20,8 +20,6 @@ frontend/dist/
 
 
 **/identity/
-openclaw/data/.openclaw/*.bak
-openclaw/data/.openclaw/agents/main/sessions/
 
 **/old/
 **/tasks/
@@ -38,3 +36,6 @@ emoji_matches.txt
 
 
 
+
+# Tokens y cachés que genera el agente al funcionar
+backend/data/agent/.*.json

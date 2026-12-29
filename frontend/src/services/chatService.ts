@@ -1,5 +1,5 @@
 /**
- * Servicio para el agente de chat nativo (reemplaza OpenClaw)
+ * Servicio para el agente de chat nativo
  */
 import APIService from './api'
 

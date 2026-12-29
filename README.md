@@ -43,9 +43,9 @@ Ver detalles completos en [CHANGELOG_MAR_2026.md](docs/CHANGELOG_MAR_2026.md)
 
 ## Ejecucion
 ### Backend
-cd backend && pip install -r requirements.txt
+cd backend && pip install -r requirements-dev.txt
 python run.py
 
 ### Frontend (en otra terminal)
-cd frontend && npm install
+cd frontend && npm ci
 npm run dev

@@ -4,7 +4,7 @@ Frontend Progressive Web App de PiarAPP usando React + TypeScript + Vite.
 
 ## Requisitos
 
-- Node.js 18+
+- Node.js 22 (`.nvmrc`)
 - npm o yarn
 
 ## Instalación

@@ -83,7 +83,7 @@ export default function TareaDetail() {
 
   const handleEliminar = async () => {
     if (!clubId || !tareaId) return
-    if (!confirm('¿Eliminar esta tarea?')) return
+    if (!confirm('¿Eliminar esta tarea? Si ya dio puntos, los participantes los perderán. No se puede deshacer.')) return
     try {
       await TareasService.eliminar(parseInt(clubId), parseInt(tareaId))
       navigate(`/clubes/${clubId}/tareas`)

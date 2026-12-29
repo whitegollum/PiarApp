@@ -3,7 +3,8 @@ from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.engine import make_url
 
 import app.main as main
 from app.config import settings
@@ -173,13 +174,27 @@ def test_un_usuario_desactivado_no_entra_con_google(client, db, monkeypatch):
 
 @pytest.fixture
 def bd_vacia(tmp_path, monkeypatch):
-    """Apunta las migraciones a un fichero nuevo."""
-    url = f"sqlite:///{(tmp_path / 'nueva.db').as_posix()}"
+    """Apunta las migraciones a una base nueva, del mismo motor que el resto de las pruebas."""
+    principal = make_url(settings.database_url)
+    en_postgres = principal.get_backend_name() == "postgresql"
+    if en_postgres:
+        nueva = f"{principal.database}_nueva"
+        servidor = create_engine(principal, isolation_level="AUTOCOMMIT")
+        with servidor.connect() as conexion:
+            conexion.execute(text(f'DROP DATABASE IF EXISTS "{nueva}"'))
+            conexion.execute(text(f'CREATE DATABASE "{nueva}"'))
+        url = principal.set(database=nueva).render_as_string(hide_password=False)
+    else:
+        url = f"sqlite:///{(tmp_path / 'nueva.db').as_posix()}"
     engine = create_engine(url)
     monkeypatch.setattr(settings, "database_url", url)
     monkeypatch.setattr(migrations, "engine", engine)
     yield engine
     engine.dispose()
+    if en_postgres:
+        with servidor.connect() as conexion:
+            conexion.execute(text(f'DROP DATABASE "{nueva}"'))
+        servidor.dispose()
 
 
 def diferencias_con_los_modelos(engine):
@@ -226,11 +241,12 @@ def test_los_roles_antiguos_se_convierten(bd_vacia):
         conexion.exec_driver_sql("INSERT INTO usuarios (id, email, nombre_completo) VALUES (1, 'a@example.com', 'A')")
         conexion.exec_driver_sql("INSERT INTO clubes (id, nombre, slug, creador_id) VALUES (1, 'A', 'a', 1)")
         for i, rol in enumerate(antiguos, 1):
-            conexion.exec_driver_sql(
-                "INSERT INTO miembro_club (id, usuario_id, club_id, rol, estado) VALUES (?, 1, 1, ?, 'activo')", (i, rol))
-            conexion.exec_driver_sql(
+            fila = {"id": i, "rol": rol, "token": str(i)}
+            conexion.execute(text(
+                "INSERT INTO miembro_club (id, usuario_id, club_id, rol, estado) VALUES (:id, 1, 1, :rol, 'activo')"), fila)
+            conexion.execute(text(
                 "INSERT INTO invitaciones (id, club_id, email, rol, token, estado, creado_por_id, fecha_vencimiento)"
-                " VALUES (?, 1, 'x@example.com', ?, ?, 'pendiente', 1, '2027-01-01 00:00:00')", (i, rol, str(i)))
+                " VALUES (:id, 1, 'x@example.com', :rol, :token, 'pendiente', 1, '2027-01-01 00:00:00')"), fila)
     migrations.run_migrations()
     with bd_vacia.connect() as conexion:
         for tabla in ("miembro_club", "invitaciones"):

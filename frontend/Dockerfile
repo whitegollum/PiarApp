@@ -1,5 +1,6 @@
 # Stage 1: Build the frontend
-FROM node:20-alpine AS build
+# La misma versión que en .nvmrc
+FROM node:22-alpine AS build
 
 WORKDIR /app
 
@@ -7,7 +8,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 
 # Instalar dependencias
-RUN npm install
+RUN npm ci --no-audit --no-fund
 
 # Copiar el código fuente
 COPY . .

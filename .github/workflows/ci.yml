@@ -1,0 +1,107 @@
+name: Pruebas
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (${{ matrix.base }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - base: PostgreSQL
+            url: postgresql+psycopg2://piar:piar@localhost:5432/piar_pruebas
+          - base: SQLite
+            url: ""
+    services:
+      postgres:
+        # La misma versión que en docker-compose.yml
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: piar
+          POSTGRES_PASSWORD: piar
+          POSTGRES_DB: piar_pruebas
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U piar -d piar_pruebas"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+        env:
+          TEST_DATABASE_URL: ${{ matrix.url }}
+
+  frontal:
+    name: ${{ matrix.carpeta }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        carpeta: [frontend, frontend-v2]
+    defaults:
+      run:
+        working-directory: ${{ matrix.carpeta }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ${{ matrix.carpeta }}/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test -- --run
+      - run: npm run build
+
+  imagenes:
+    name: Imágenes de Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t piar-backend backend
+      - run: docker run --rm piar-backend python -c "import app.main"
+      - run: docker build -t piar-frontend --build-arg VITE_API_URL=/api frontend
+      - run: docker run --rm piar-frontend nginx -t
+      - run: docker build -t piar-frontend-v2 frontend-v2
+      - run: docker run --rm piar-frontend-v2 nginx -t
+
+  secretos:
+    name: Secretos
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Solo lo que añade cada cambio: en el historial quedan claves antiguas, ya revocadas
+      - name: Buscar claves en los commits nuevos
+        env:
+          DESDE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HASTA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: >-
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1
+          git /repo --redact --no-banner --verbose --log-opts="$DESDE..$HASTA"

@@ -24,7 +24,6 @@ frontend/dist/
 **/old/
 **/tasks/
 **/.aicoder/
-**/.github/
 **/.pytest_cache/
 **/.venv/
 **/.vscode/

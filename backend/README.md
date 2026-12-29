@@ -4,7 +4,7 @@ Backend de la aplicacion de gestion de clubes de aeromodelismo usando FastAPI.
 
 ## Requisitos
 
-- Python 3.10+
+- Python 3.12
 - pip o poetry
 
 ## Configuración
@@ -16,7 +16,7 @@ Backend de la aplicacion de gestion de clubes de aeromodelismo usando FastAPI.
 
 2. **Instalar dependencias:**
    ```bash
-   pip install -r requirements.txt
+   pip install -r requirements-dev.txt
    ```
 
 3. **Ejecutar servidor:**
@@ -68,7 +68,8 @@ backend/
 │   └── main.py          # Punto de entrada
 ├── uploads/             # Carpeta para archivos subidos
 ├── tests/               # Tests unitarios
-├── requirements.txt     # Dependencias Python
+├── requirements.txt     # Dependencias de la aplicación
+├── requirements-dev.txt # Las anteriores y las de pruebas
 └── .env.example         # Variables de entorno ejemplo
 ```
 
@@ -81,6 +82,14 @@ python -m pytest
 ```
 
 Cada prueba usa una base de datos temporal y vacía (`tests/conftest.py`): no tocan los datos de desarrollo ni envían correos.
+
+Por defecto es SQLite. Para usar PostgreSQL, como en producción, indica una base **desechable** cuyo nombre contenga `pruebas`, porque se vacía en cada prueba. El usuario debe poder crear bases:
+
+```
+TEST_DATABASE_URL=postgresql+psycopg2://usuario:clave@localhost:5432/piar_pruebas python -m pytest
+```
+
+GitHub ejecuta todo esto en cada PR, con las dos bases (`.github/workflows/ci.yml`).
 
 ## Estado actual
 

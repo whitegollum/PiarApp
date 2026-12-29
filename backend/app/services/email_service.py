@@ -1,37 +1,60 @@
 """Servicio de Email"""
-import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
-from app.config import settings
 import asyncio
-from sqlalchemy import text
+import html
+import logging
+import smtplib
+import ssl
+import time
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+
+from app.config import settings
 from app.database.db import SessionLocal
 from app.models.system_config import SystemConfig
 
+logger = logging.getLogger(__name__)
+
+# Sin límite, un servidor que no contesta dejaría la petición esperando
+TIEMPO_LIMITE_SMTP = 15
+
+
+class ErrorEmail(Exception):
+    """El correo no ha salido. El mensaje se puede enseñar a un administrador."""
+
+    def __init__(self, mensaje: str, solo_este_correo: bool = False):
+        super().__init__(mensaje)
+        # False: el problema es del servidor, así que los demás correos tampoco saldrían
+        self.solo_este_correo = solo_este_correo
+
+
+def _explicar(error: Exception) -> ErrorEmail:
+    if isinstance(error, smtplib.SMTPRecipientsRefused):
+        return ErrorEmail("El servidor de correo no acepta esa dirección.", solo_este_correo=True)
+    if isinstance(error, smtplib.SMTPAuthenticationError):
+        return ErrorEmail("El servidor de correo rechaza el usuario o la contraseña.")
+    if isinstance(error, smtplib.SMTPSenderRefused):
+        return ErrorEmail("El servidor de correo no acepta el remitente configurado.")
+    if isinstance(error, ssl.SSLError):
+        return ErrorEmail("Falla la conexión segura. Revisa las opciones TLS y SSL y el puerto.")
+    if isinstance(error, TimeoutError):
+        return ErrorEmail("El servidor de correo no responde. Revisa el servidor y el puerto.")
+    if isinstance(error, (smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected)) or (
+        isinstance(error, OSError) and not isinstance(error, smtplib.SMTPException)
+    ):
+        return ErrorEmail("No se puede conectar con el servidor de correo. Revisa el servidor y el puerto.")
+    return ErrorEmail("El servidor de correo ha devuelto un error.")
+
 
 class EmailService:
-    """Servicio para enviar emails"""
+    """Servicio para enviar emails. Todos los envíos lanzan ErrorEmail si el correo no sale."""
 
     @staticmethod
     def _get_frontend_url() -> str:
-        db = SessionLocal()
-        try:
-            if db.bind and db.bind.dialect.name == "sqlite":
-                columns = db.execute(text("PRAGMA table_info(system_config)"))
-                column_names = {row[1] for row in columns}
-                if "frontend_url" not in column_names:
-                    db.execute(text("ALTER TABLE system_config ADD COLUMN frontend_url VARCHAR(255)"))
-                    db.commit()
+        with SessionLocal() as db:
             config = db.query(SystemConfig).first()
-            if config and config.frontend_url:
-                return config.frontend_url.rstrip("/")
-        except Exception:
-            return settings.frontend_url.rstrip("/")
-        finally:
-            db.close()
+            url = config.frontend_url if config else None
+        return (url or settings.frontend_url).rstrip("/")
 
-        return settings.frontend_url.rstrip("/")
-    
     @staticmethod
     async def enviar_invitacion_club(email: str, token: str, club_nombre: str):
         """Enviar email de invitación a club"""
@@ -42,6 +65,8 @@ class EmailService:
         
         asunto = f"Invitación a {club_nombre} - PiarAPP"
         
+        club_nombre = html.escape(club_nombre)
+
         # Cuerpo del email en HTML
         cuerpo_html = f"""
         <html>
@@ -92,6 +117,8 @@ class EmailService:
         
         asunto = f"Bienvenido a PiarAPP - Invitación a {club_nombre}"
         
+        nombre, club_nombre = html.escape(nombre), html.escape(club_nombre)
+
         cuerpo_html = f"""
         <html>
             <body style="font-family: Arial, sans-serif; color: #333;">
@@ -222,104 +249,42 @@ class EmailService:
         await EmailService._enviar_email(email, asunto, cuerpo_html)
 
     @staticmethod
-    async def enviar_email_test(email: str, db: SessionLocal):
-        """Enviar email de prueba usando configuración manual"""
-        asunto = "Email de prueba - PiarAPP"
-        cuerpo_html = """
+    async def enviar_email_test(email: str, config: SystemConfig) -> dict:
+        """Envía un correo de prueba y devuelve la configuración usada, sin la contraseña"""
+        cuerpo_html = f"""
         <html>
             <body>
                 <h2>¡Funciona!</h2>
                 <p>Este es un email de prueba desde la configuración de PiarAPP.</p>
+                <p><small>Email enviado el {time.strftime("%Y-%m-%d %H:%M:%S")}</small></p>
             </body>
         </html>
         """
-        await EmailService._enviar_email(email, asunto, cuerpo_html)
-    
-    @staticmethod
-    async def enviar_email_test_con_debug(email: str, db: SessionLocal):
-        """Enviar email de prueba con información de depuración"""
-        import time
-        
-        debug_info = {
-            "steps": [],
-            "config": {},
-            "timing": {}
+        inicio = time.monotonic()
+        await EmailService._enviar_email(email, "Email de prueba - PiarAPP", cuerpo_html)
+        return {
+            "steps": ["El servidor de correo ha aceptado el mensaje"],
+            "config": {
+                "smtp_server": config.smtp_server,
+                "smtp_port": config.smtp_port,
+                "smtp_username": config.smtp_username or "(sin usuario)",
+                "smtp_from_email": config.smtp_from_email,
+                "smtp_use_tls": config.smtp_use_tls,
+                "smtp_use_ssl": config.smtp_use_ssl,
+                "password_configured": bool(config.smtp_password),
+            },
+            "timing": {"total_seconds": round(time.monotonic() - inicio, 2)},
         }
-        
-        start_time = time.time()
-        
-        # Paso 1: Leer configuración
-        debug_info["steps"].append("Leyendo configuración de base de datos...")
-        config = db.query(SystemConfig).first()
-        
-        if not config or not config.smtp_server:
-            debug_info["steps"].append("❌ No hay configuración SMTP en la base de datos")
-            raise Exception("No hay configuración SMTP. Configura primero el servidor SMTP.")
-        
-        debug_info["steps"].append("✓ Configuración encontrada")
-        debug_info["config"] = {
-            "smtp_server": config.smtp_server,
-            "smtp_port": config.smtp_port,
-            "smtp_username": config.smtp_username or "(sin usuario)",
-            "smtp_from_email": config.smtp_from_email,
-            "smtp_use_tls": config.smtp_use_tls,
-            "smtp_use_ssl": config.smtp_use_ssl,
-            "password_configured": bool(config.smtp_password)
-        }
-        
-        # Paso 2: Preparar mensaje
-        debug_info["steps"].append("Preparando mensaje de prueba...")
-        asunto = "Email de prueba - PiarAPP"
-        cuerpo_html = """
-        <html>
-            <body>
-                <h2>¡Funciona!</h2>
-                <p>Este es un email de prueba desde la configuración de PiarAPP.</p>
-                <p><small>Email enviado el """ + time.strftime("%Y-%m-%d %H:%M:%S") + """</small></p>
-            </body>
-        </html>
-        """
-        debug_info["steps"].append("✓ Mensaje preparado")
-        
-        # Paso 3: Intentar envío
-        debug_info["steps"].append(f"Conectando a {config.smtp_server}:{config.smtp_port}...")
-        
-        try:
-            await EmailService._enviar_email(email, asunto, cuerpo_html)
-            debug_info["steps"].append("✓ Email enviado correctamente")
-        except Exception as e:
-            debug_info["steps"].append(f"❌ Error al enviar: {str(e)}")
-            raise
-        
-        end_time = time.time()
-        debug_info["timing"]["total_seconds"] = round(end_time - start_time, 2)
-        debug_info["steps"].append(f"Tiempo total: {debug_info['timing']['total_seconds']}s")
-        
-        return debug_info
-    
-    @staticmethod
-    async def _enviar_email(destinatario: str, asunto: str, cuerpo_html: str):
-        """Enviar email usando SMTP desde BD"""
-        
-        # Obtener configuración de DB
-        db = SessionLocal()
-        try:
-            if db.bind and db.bind.dialect.name == "sqlite":
-                columns = db.execute(text("PRAGMA table_info(system_config)"))
-                column_names = {row[1] for row in columns}
-                if "frontend_url" not in column_names:
-                    db.execute(text("ALTER TABLE system_config ADD COLUMN frontend_url VARCHAR(255)"))
-                    db.commit()
 
+    @staticmethod
+    async def _enviar_email(destinatario: str, asunto: str, cuerpo_html: str) -> None:
+        """Envía con el servidor configurado. Lanza ErrorEmail si no sale."""
+        with SessionLocal() as db:
             config = db.query(SystemConfig).first()
-            
             if not config or not config.smtp_server:
-                # Si no hay configuración de SMTP, log y continúa (para desarrollo)
-                print(f"[EMAIL MOCK] To: {destinatario} | Subject: {asunto}")
-                print(f"[EMAIL MOCK] Sin servidor SMTP configurado en BD")
-                return
-
-            # Preparar datos para evitar problemas de thread-safety con objeto SQLAlchemy
+                logger.warning("Correo sin enviar: no hay servidor SMTP configurado")
+                raise ErrorEmail("No hay servidor de correo configurado.")
+            # Se copian los datos: el envío ocurre en otro hilo, ya sin la sesión
             smtp_config = {
                 "server": config.smtp_server,
                 "port": config.smtp_port,
@@ -327,58 +292,35 @@ class EmailService:
                 "password": config.smtp_password,
                 "from_email": config.smtp_from_email or "noreply@piarapp.com",
                 "use_tls": config.smtp_use_tls,
-                "use_ssl": config.smtp_use_ssl
+                "use_ssl": config.smtp_use_ssl,
             }
-            
-            # Crear mensaje
-            mensaje = MIMEMultipart("alternative")
-            mensaje["Subject"] = asunto
-            mensaje["From"] = smtp_config["from_email"]
-            mensaje["To"] = destinatario
-            
-            # Adjuntar versión HTML
-            parte_html = MIMEText(cuerpo_html, "html")
-            mensaje.attach(parte_html)
-            
-            # Enviar en una tarea asíncrona
-            loop = asyncio.get_event_loop()
-            await loop.run_in_executor(
-                None,
-                EmailService._enviar_smtp,
-                mensaje,
-                smtp_config
-            )
-            
-        except Exception as e:
-            print(f"[EMAIL ERROR] Error al enviar email a {destinatario}: {str(e)}")
-        finally:
-            db.close()
-    
-    
-    @staticmethod
-    def _enviar_smtp(mensaje: MIMEMultipart, config: dict):
-        """Enviar email usando SMTP (función síncrona)"""
-        
+
+        mensaje = MIMEMultipart("alternative")
+        # En una sola línea: un salto permitiría añadir cabeceras
+        mensaje["Subject"] = " ".join(asunto.split())
+        mensaje["From"] = smtp_config["from_email"]
+        mensaje["To"] = destinatario
+        mensaje.attach(MIMEText(cuerpo_html, "html"))
+
         try:
-            if config["use_ssl"]:
-                with smtplib.SMTP_SSL(config["server"], config["port"]) as server:
-                    if config["user"] and config["password"]:
-                        server.login(config["user"], config["password"])
-                    server.send_message(mensaje)
-            else:
-                with smtplib.SMTP(config["server"], config["port"]) as server:
-                    if config["use_tls"]:
-                        server.starttls()
-                    
-                    if config["user"] and config["password"]:
-                        server.login(config["user"], config["password"])
-                    
-                    server.send_message(mensaje)
-            print(f"[EMAIL SUCCESS] Enviado a {mensaje['To']}")
+            await asyncio.to_thread(EmailService._enviar_smtp, mensaje, smtp_config)
         except Exception as e:
-            print(f"[EMAIL SMTP ERROR] {str(e)}")
-            raise e
-    
+            # El texto del error puede llevar la dirección: se anotan solo el tipo y el código
+            logger.error("Correo sin enviar: %s %s", type(e).__name__, getattr(e, "smtp_code", ""))
+            raise _explicar(e) from e
+        logger.info("Correo enviado")
+
+    @staticmethod
+    def _enviar_smtp(mensaje: MIMEMultipart, config: dict) -> None:
+        """Enviar email usando SMTP (función síncrona)"""
+        conectar = smtplib.SMTP_SSL if config["use_ssl"] else smtplib.SMTP
+        with conectar(config["server"], config["port"], timeout=TIEMPO_LIMITE_SMTP) as server:
+            if config["use_tls"] and not config["use_ssl"]:
+                server.starttls()
+            if config["user"] and config["password"]:
+                server.login(config["user"], config["password"])
+            server.send_message(mensaje)
+
     @staticmethod
     async def enviar_alerta_documentacion_usuario(
         email: str,
@@ -404,6 +346,11 @@ class EmailService:
         
         color = colores.get(severidad, "#FFC107")
         
+        # El asunto usa el texto tal cual; el HTML, el escapado
+        club_en_asunto = club_nombre
+        nombre, club_nombre = html.escape(nombre), html.escape(club_nombre)
+        tipo_documento, fecha_vencimiento = html.escape(tipo_documento), html.escape(fecha_vencimiento)
+
         # Mensajes según severidad
         if severidad == "warning":
             emoji = "\u26A0\uFE0F"  # ⚠️
@@ -421,7 +368,7 @@ class EmailService:
             mensaje = f"Tu {tipo_documento} venció hace {abs(dias_diferencia)} días (el {fecha_vencimiento})."
             accion = "Tu acceso al club puede verse restringido hasta que actualices tu documentación. Por favor, actúa de inmediato."
         
-        asunto = f"{emoji} {club_nombre} - {titulo_principal}"
+        asunto = f"{emoji} {club_en_asunto} - {titulo_principal}"
         
         cuerpo_html = f"""
         <html>

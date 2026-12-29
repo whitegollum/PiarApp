@@ -63,10 +63,14 @@ export default function Socios() {
     {sel && ficha && <HojaFicha clubId={id} uid={sel.usuario_id} nombre={nombre(sel)} email={sel.usuario?.email ?? ''} socio={s} cerrar={() => setFicha(false)} hecho={recargarSocios} />}
     {invitar && <Hoja t="Invitar al club" cerrar={() => setInvitar(false)}><Formulario campos={[{ k: 'emails', l: 'Emails', t: 'area', req: true, ph: 'ana@ejemplo.com, luis@ejemplo.com', ayuda: 'Puedes poner varios, separados por comas o en líneas distintas.' }]} boton="Enviar invitación" enviar={async v => {
       const email = String(v.emails).split(/[\s,;]+/).filter(Boolean).join(',')
-      const r = await api.post<{ exitosos: number; errores: { email: string; error: string }[] | null }>(`${ruta}/miembros/invitar`, { email })
+      const r = await api.post<{ exitosos: number; errores: { email: string; error: string }[] | null; sin_correo?: string[] }>(`${ruta}/miembros/invitar`, { email })
       await invs.recargar()
-      if (r.errores?.length) throw new Error(`Enviadas: ${r.exitosos}. No se pudo invitar a ${r.errores.map(e => `${e.email} (${e.error})`).join(', ')}`)
-      di(r.exitosos === 1 ? 'Invitación creada' : `${r.exitosos} invitaciones creadas`); setInvitar(false); setTab('pendientes')
+      const avisos = [
+        r.errores?.length ? `No se pudo invitar a ${r.errores.map(e => `${e.email} (${e.error})`).join(', ')}.` : '',
+        r.sin_correo?.length ? `No ha salido el correo a ${r.sin_correo.join(', ')}. Verán la invitación al entrar en PiarApp con ese correo. Para reenviarlo, invítales otra vez.` : '',
+      ].filter(Boolean)
+      if (avisos.length) throw new Error(`Invitaciones creadas: ${r.exitosos}. ${avisos.join(' ')}`)
+      di(r.exitosos === 1 ? 'Invitación enviada' : `${r.exitosos} invitaciones enviadas`); setInvitar(false); setTab('pendientes')
     }} /></Hoja>}
   </section>
 }

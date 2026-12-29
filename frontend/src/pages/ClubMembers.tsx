@@ -41,6 +41,7 @@ interface InvitacionResponse {
     status: string
     error: string
   }> | null
+  sin_correo?: string[]
   total_procesados: number
   exitosos: number
   fallidos: number
@@ -196,25 +197,22 @@ export default function ClubMembers() {
       const fallidos = data.fallidos || 0
       const errores = data.errores || []
       
-      if (fallidos === 0) {
+      const sinCorreo = data.sin_correo || []
+      
+      if (fallidos === 0 && sinCorreo.length === 0) {
         setSuccess(`✓ ${exitosos} invitación(es) enviada(s) exitosamente`)
       } else {
-        let mensaje = `✓ ${exitosos} invitación(es) enviada(s)`
-        if (fallidos > 0) {
-          mensaje += `\n✗ ${fallidos} fallida(s)`
-          if (errores.length > 0) {
-            const detallesErrores = errores.map((e: any) => `${e.email}: ${e.error}`).join('\n')
-            mensaje += `\n\nDetalles:\n${detallesErrores}`
-          }
+        const lineas = [`✓ ${exitosos} invitación(es) creada(s)`]
+        if (sinCorreo.length > 0) {
+          lineas.push(`✗ No ha salido el correo a: ${sinCorreo.join(', ')}. Verán la invitación al entrar en PiarApp con ese correo. Para reenviarlo, invítales otra vez.`)
         }
-        setError(mensaje)
+        errores.forEach(e => lineas.push(`✗ ${e.email}: ${e.error}`))
+        setError(lineas.join('\n'))
       }
       
       setInvitacionEmail('')
-      setTimeout(() => {
-        setSuccess(null)
-        setError(null)
-      }, 5000)
+      // Los avisos de error se quedan: hay que poder leerlos y actuar
+      setTimeout(() => setSuccess(null), 5000)
     } catch (err) {
       setError((err as Error).message || 'Error al enviar la invitación')
     } finally {
@@ -506,7 +504,7 @@ export default function ClubMembers() {
             )}
           </div>
 
-          {error && <div className="alert alert-error">{error}</div>}
+          {error && <div className="alert alert-error" style={{ whiteSpace: 'pre-line' }}>{error}</div>}
           {success && <div className="alert alert-success">{success}</div>}
 
           {/* Tabs */}

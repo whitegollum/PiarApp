@@ -10,7 +10,7 @@ from app.models.usuario import Usuario
 from app.models.club import Club
 from app.models.miembro_club import MiembroClub
 from app.utils.security import AuthUtils
-from app.services.email_service import EmailService
+from app.services.email_service import EmailService, ErrorEmail
 from app.config import settings
 
 
@@ -28,7 +28,7 @@ class InvitacionService:
         creado_por_id: Optional[int] = None,
         nombre_completo: Optional[str] = None
     ) -> Optional[Invitacion]:
-        """Crea una nueva invitación a un club"""
+        """Crea una invitación a un club o renueva la que esté pendiente. No envía el correo."""
         
         # Normalizar email
         email = email.lower().strip()
@@ -37,9 +37,6 @@ class InvitacionService:
         club = db.query(Club).filter(Club.id == club_id).first()
         if not club:
             return None
-        
-        # Generar token
-        token = AuthUtils.generate_invitation_token()
         
         # Calcular fecha de vencimiento
         fecha_vencimiento = datetime.now(timezone.utc) + timedelta(
@@ -51,46 +48,58 @@ class InvitacionService:
             Usuario.email == email
         ).first()
         
-        # Crear invitación
-        invitacion = Invitacion(
-            club_id=club_id,
-            email=email,
-            usuario_id=usuario_existente.id if usuario_existente else None,
-            rol=rol,
-            token=token,
-            estado="pendiente",
-            creado_por_id=creado_por_id,
-            fecha_vencimiento=fecha_vencimiento,
-            nombre_completo=nombre_completo
-        )
-        
-        db.add(invitacion)
+        # Si ya tiene una invitación en marcha se renueva: así el enlace que recibió sigue valiendo
+        invitacion = db.query(Invitacion).filter(
+            Invitacion.club_id == club_id,
+            func.lower(Invitacion.email) == email,
+            Invitacion.estado == "pendiente",
+            Invitacion.fecha_vencimiento > datetime.now(timezone.utc)
+        ).order_by(Invitacion.id.desc()).first()
+        if not invitacion:
+            invitacion = Invitacion(
+                club_id=club_id,
+                email=email,
+                token=AuthUtils.generate_invitation_token(),
+                estado="pendiente",
+                creado_por_id=creado_por_id,
+            )
+            db.add(invitacion)
+
+        invitacion.usuario_id = usuario_existente.id if usuario_existente else None
+        invitacion.rol = rol
+        invitacion.fecha_vencimiento = fecha_vencimiento
+        invitacion.nombre_completo = nombre_completo or invitacion.nombre_completo
         db.commit()
         db.refresh(invitacion)
-        
-        # Enviar email de invitación asincronamente
-        try:
-            if usuario_existente:
-                # Usuario ya existe, enviar invitación simple
-                asyncio.create_task(
-                    EmailService.enviar_invitacion_club(email, token, club.nombre)
-                )
-            else:
-                # Usuario nuevo, enviar invitación con registro
-                asyncio.create_task(
-                    EmailService.enviar_bienvenida_nuevo_usuario(
-                        email, 
-                        nombre_completo or email, 
-                        club.nombre, 
-                        token
-                    )
-                )
-        except Exception as e:
-            # Log el error pero continúa (el usuario puede aceptar la invitación sin email)
-            print(f"Error enviando email de invitación: {str(e)}")
-        
         return invitacion
-    
+
+    @staticmethod
+    async def enviar_correos(invitaciones: List[Invitacion]) -> List[str]:
+        """Envía los correos y devuelve las direcciones a las que no ha salido."""
+        sin_correo: List[str] = []
+        turno = asyncio.Semaphore(5)
+        servidor_caido = False
+
+        async def enviar(email: str, token: str, club: str, nombre: Optional[str], tiene_cuenta: bool):
+            nonlocal servidor_caido
+            async with turno:
+                try:
+                    if servidor_caido:
+                        raise ErrorEmail("El servidor de correo ya ha fallado con otro mensaje.")
+                    if tiene_cuenta:
+                        await EmailService.enviar_invitacion_club(email, token, club)
+                    else:
+                        await EmailService.enviar_bienvenida_nuevo_usuario(email, nombre or email, club, token)
+                except ErrorEmail as e:
+                    servidor_caido = servidor_caido or not e.solo_este_correo
+                    sin_correo.append(email)
+
+        await asyncio.gather(*[
+            enviar(i.email, i.token, i.club.nombre, i.nombre_completo, i.usuario_id is not None)
+            for i in invitaciones
+        ])
+        return sin_correo
+
     @staticmethod
     def obtener_invitaciones_pendientes(
         db: Session,
@@ -185,37 +194,6 @@ class InvitacionService:
         invitacion.estado = "rechazada"
         db.commit()
         return True
-    
-    @staticmethod
-    def reenviar_invitacion(
-        db: Session,
-        invitacion_id: int,
-        creado_por_id: int
-    ) -> Optional[Invitacion]:
-        """Reenvia una invitación que expiró o fue rechazada"""
-        
-        invitacion = db.query(Invitacion).filter(
-            Invitacion.id == invitacion_id,
-            Invitacion.creado_por_id == creado_por_id
-        ).first()
-        
-        if not invitacion:
-            return None
-        
-        # Solo se puede reenviar si está rechazada o expirada
-        if invitacion.estado not in ["rechazada", "expirada"]:
-            return None
-        
-        # Generar nuevo token
-        invitacion.token = generate_invitation_token()
-        invitacion.estado = "pendiente"
-        invitacion.fecha_vencimiento = datetime.now(timezone.utc) + timedelta(
-            days=InvitacionService.DURACION_INVITACION_DIAS
-        )
-        
-        db.commit()
-        db.refresh(invitacion)
-        return invitacion
     
     @staticmethod
     def obtener_invitaciones_del_club(

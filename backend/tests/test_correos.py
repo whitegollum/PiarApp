@@ -1,6 +1,7 @@
 """Correos: textos escapados, fallos que se ven y registros sin direcciones."""
 import logging
 import smtplib
+import socket
 
 import pytest
 
@@ -134,6 +135,8 @@ def test_invitar_otra_vez_reenvia_la_misma(client, db, club, smtp):
     (None, None),
     (smtplib.SMTPAuthenticationError(535, b"no"), "contraseña"),
     (ConnectionRefusedError("no"), "conectar"),
+    (socket.gaierror(-2, "no"), "nombre"),
+    (smtplib.SMTPServerDisconnected("no"), "cortado"),
     (TimeoutError("no"), "no responde"),
 ])
 def test_el_correo_de_prueba_dice_la_verdad(client, db, smtp, error, texto):
@@ -147,6 +150,17 @@ def test_el_correo_de_prueba_dice_la_verdad(client, db, smtp, error, texto):
         assert r.status_code == 400
         assert texto in r.json()["detail"]
         assert "clave-smtp" not in r.text
+
+
+def test_los_espacios_al_pegar_no_se_guardan(client, db):
+    jefe = crear_usuario(db, "jefe", es_superadmin=True)
+    r = client.put("/api/admin/config/email", headers=cabeceras(jefe), json={
+        "smtp_server": " smtp.example.com ", "smtp_port": 587, "smtp_username": "u@example.com ",
+        "smtp_from_email": "u@example.com", "frontend_url": "https://piar.example.com",
+    })
+    assert r.status_code == 200
+    config = db.query(SystemConfig).one()
+    assert (config.smtp_server, config.smtp_username) == ("smtp.example.com", "u@example.com")
 
 
 def test_restablecer_no_delata_que_el_correo_fallo(client, db, smtp):

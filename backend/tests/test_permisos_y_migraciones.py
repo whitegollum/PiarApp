@@ -237,6 +237,14 @@ def test_los_roles_antiguos_se_convierten(bd_vacia):
             assert roles == ["administrador", "administrador", "socio", "socio", "socio"]
 
 
+def test_las_migraciones_no_apagan_el_registro(bd_vacia):
+    import logging
+    nivel = logging.getLogger().level
+    migrations.run_migrations()
+    assert not logging.getLogger("app.services.email_service").disabled
+    assert logging.getLogger().level == nivel
+
+
 def test_la_aplicacion_no_arranca_si_fallan_las_migraciones(monkeypatch):
     def falla():
         raise RuntimeError("migración rota")

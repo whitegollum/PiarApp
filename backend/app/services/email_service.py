@@ -3,6 +3,7 @@ import asyncio
 import html
 import logging
 import smtplib
+import socket
 import ssl
 import time
 from email.mime.multipart import MIMEMultipart
@@ -31,14 +32,18 @@ def _explicar(error: Exception) -> ErrorEmail:
     if isinstance(error, smtplib.SMTPRecipientsRefused):
         return ErrorEmail("El servidor de correo no acepta esa dirección.", solo_este_correo=True)
     if isinstance(error, smtplib.SMTPAuthenticationError):
-        return ErrorEmail("El servidor de correo rechaza el usuario o la contraseña.")
+        return ErrorEmail("El servidor de correo rechaza el usuario o la contraseña. Gmail exige una contraseña de aplicación.")
     if isinstance(error, smtplib.SMTPSenderRefused):
         return ErrorEmail("El servidor de correo no acepta el remitente configurado.")
     if isinstance(error, ssl.SSLError):
         return ErrorEmail("Falla la conexión segura. Revisa las opciones TLS y SSL y el puerto.")
     if isinstance(error, TimeoutError):
         return ErrorEmail("El servidor de correo no responde. Revisa el servidor y el puerto.")
-    if isinstance(error, (smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected)) or (
+    if isinstance(error, socket.gaierror):
+        return ErrorEmail("No se encuentra el servidor de correo. Revisa que el nombre esté bien escrito y guardado.")
+    if isinstance(error, smtplib.SMTPServerDisconnected):
+        return ErrorEmail("El servidor de correo ha cortado la conexión. Revisa la contraseña (Gmail exige una contraseña de aplicación), el puerto y las opciones TLS y SSL.")
+    if isinstance(error, smtplib.SMTPConnectError) or (
         isinstance(error, OSError) and not isinstance(error, smtplib.SMTPException)
     ):
         return ErrorEmail("No se puede conectar con el servidor de correo. Revisa el servidor y el puerto.")
@@ -286,7 +291,7 @@ class EmailService:
                 raise ErrorEmail("No hay servidor de correo configurado.")
             # Se copian los datos: el envío ocurre en otro hilo, ya sin la sesión
             smtp_config = {
-                "server": config.smtp_server,
+                "server": config.smtp_server.strip(),
                 "port": config.smtp_port,
                 "user": config.smtp_username,
                 "password": config.smtp_password,
@@ -306,7 +311,8 @@ class EmailService:
             await asyncio.to_thread(EmailService._enviar_smtp, mensaje, smtp_config)
         except Exception as e:
             # El texto del error puede llevar la dirección: se anotan solo el tipo y el código
-            logger.error("Correo sin enviar: %s %s", type(e).__name__, getattr(e, "smtp_code", ""))
+            logger.error(
+                "Correo sin enviar: %s %s", type(e).__name__, getattr(e, "smtp_code", getattr(e, "errno", "")))
             raise _explicar(e) from e
         logger.info("Correo enviado")
 

@@ -19,6 +19,13 @@ from app.models.instalacion import ContrasenaInstalacion
 from app.models.socio import Socio
 from app.models.votacion import Votacion
 from app.models.comentario import Comentario
+from app.models.asistencia import AsistenciaEvento
+from app.models.canal import CanalOcupacion
+from app.models.invitado import InvitadoSesion
+from app.models.tareas_comunitarias import (
+    ParticipanteTarea, PeriodoPremios, Premio, PuntuacionUsuario, TareaComunitaria
+)
+from app.agent.models import ChatSession
 from app.schemas.system_config import EmailConfigUpdate, EmailConfigResponse, TestEmailRequest
 from app.schemas.backup import BackupConfigSchema, BackupInfo, BackupListResponse, BackupCreateResponse, BackupRestoreResponse
 from app.dependencies import requiere_superadmin
@@ -105,6 +112,17 @@ async def delete_club_endpoint(
         if noticias_ids:
             db.query(Comentario).filter(Comentario.noticia_id.in_(noticias_ids)).delete(synchronize_session=False)
         
+        # Lo que cuelga de los eventos, las tareas y los periodos de premios
+        eventos = db.query(Evento.id).filter(Evento.club_id == club_id)
+        db.query(AsistenciaEvento).filter(AsistenciaEvento.evento_id.in_(eventos)).delete(synchronize_session=False)
+        tareas = db.query(TareaComunitaria.id).filter(TareaComunitaria.club_id == club_id)
+        db.query(ParticipanteTarea).filter(ParticipanteTarea.tarea_id.in_(tareas)).delete(synchronize_session=False)
+        for modelo in (PuntuacionUsuario, Premio, TareaComunitaria, PeriodoPremios, CanalOcupacion, InvitadoSesion):
+            db.query(modelo).filter(modelo.club_id == club_id).delete(synchronize_session=False)
+        # Las conversaciones con el asistente son de cada persona: se conservan sin club
+        db.query(ChatSession).filter(ChatSession.club_id == club_id).update(
+            {ChatSession.club_id: None}, synchronize_session=False)
+
         # 2. Eliminar entidades principales
         db.query(Alerta).filter(Alerta.club_id == club_id).delete(synchronize_session=False)
         db.query(Noticia).filter(Noticia.club_id == club_id).delete(synchronize_session=False)

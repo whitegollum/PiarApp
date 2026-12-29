@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, UniqueConstraint
 from sqlalchemy.sql import func
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import backref, relationship
 from app.database.db import Base
 
 class AsistenciaEvento(Base):
@@ -19,7 +19,7 @@ class AsistenciaEvento(Base):
     fecha_actualizacion = Column(DateTime, onupdate=func.now())
     
     # Relaciones
-    evento = relationship("Evento", backref="asistencias")
+    evento = relationship("Evento", backref=backref("asistencias", cascade="all, delete-orphan"))
     usuario = relationship("Usuario", backref="asistencias_eventos")
     
     # Un usuario solo puede tener un registro por evento

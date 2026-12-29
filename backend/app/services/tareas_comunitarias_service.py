@@ -80,6 +80,8 @@ class TareasComunitariasService:
         tarea = TareasComunitariasService.obtener_tarea(db, club_id, tarea_id)
         if not tarea:
             return False
+        # Los puntos que dio desaparecen con ella: los frontales lo avisan antes de confirmar
+        db.query(PuntuacionUsuario).filter(PuntuacionUsuario.tarea_id == tarea.id).delete(synchronize_session=False)
         db.delete(tarea)
         db.commit()
         return True

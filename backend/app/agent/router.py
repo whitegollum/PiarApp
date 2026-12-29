@@ -1,11 +1,14 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from app.database.db import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, requiere_superadmin
 from app.models.usuario import Usuario
 from . import service, storage
 from .schemas import MessageIn, ChatResponse, MessageOut, SessionSummary
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
 
@@ -28,8 +31,11 @@ async def send_message(
             user_message=payload.message,
             user_token=user_token,
         )
-    except RuntimeError as e:
+    except service.AsistenteDesactivado as e:
         raise HTTPException(503, str(e))
+    except RuntimeError as e:
+        log.exception("El asistente no ha podido responder")
+        raise HTTPException(503, "El asistente no está disponible ahora mismo. Avisa a un administrador.") from e
     return ChatResponse(
         session_id=result["session_id"],
         response=result["response"],
@@ -82,10 +88,10 @@ async def archive_session(
 async def debug_message(
     payload: MessageIn,
     request: Request,
-    current_user: Usuario = Depends(get_current_user),
+    current_user: Usuario = Depends(requiere_superadmin),
     db: Session = Depends(get_db),
 ):
-    """Debug endpoint: executes a single turn with full diagnostic info."""
+    """Debug endpoint: executes a single turn with full diagnostic info (solo superadmin)."""
     auth_header = request.headers.get("authorization", "")
     user_token = auth_header.removeprefix("Bearer ").strip() if auth_header else None
     try:

@@ -282,7 +282,6 @@ async def execute_tool(name: str, arguments: dict, user_id: int,
                 detail = _format_api_error(r)
                 return {"ok": False, "status": r.status_code, "error": detail}
 
-    except Exception as e:
-        log.error("Tool %s execution error: %s", name, e)
-        msg = str(e) or "Error de conexión desconocido"
-        return {"ok": False, "error": msg}
+    except Exception:
+        log.exception("Tool %s execution error", name)
+        return {"ok": False, "error": "No se ha podido completar la acción"}

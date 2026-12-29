@@ -8,6 +8,10 @@ import logging
 
 log = logging.getLogger(__name__)
 
+
+class AsistenteDesactivado(RuntimeError):
+    """Lo ha apagado un administrador. El mensaje se puede enseñar a quien chatea."""
+
 HISTORY_WINDOW = 30
 MAX_TOOL_ITERATIONS = 5
 
@@ -67,7 +71,7 @@ async def handle_turn(db: Session, user_id: int, club_id: int | None,
     """
     cfg = storage.get_agent_config(db)
     if not cfg.enabled:
-        raise RuntimeError("El agente está deshabilitado por el administrador.")
+        raise AsistenteDesactivado("El agente está deshabilitado por el administrador.")
 
     # 1. Sesión + ownership check
     sess = storage.get_or_create_session(db, user_id, club_id, session_id)

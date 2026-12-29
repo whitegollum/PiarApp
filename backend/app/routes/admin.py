@@ -27,6 +27,7 @@ from app.services import data_transfer
 from app.services.invitacion_service import InvitacionService
 from app.schemas.club import RolClub
 from app.config import settings
+from app.utils.errores import error_interno
 from pathlib import Path
 from datetime import datetime
 from pydantic import BaseModel
@@ -126,7 +127,7 @@ async def delete_club_endpoint(
         }
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise error_interno("Error al eliminar el club") from e
 
 @router.get("/config/email", response_model=EmailConfigResponse)
 def get_email_configuration(
@@ -229,10 +230,7 @@ async def check_database_schema(
         }
 
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al verificar esquema: {str(e)}"
-        )
+        raise error_interno("Error al verificar esquema") from e
 
 
 @router.post("/database/migrate")
@@ -262,10 +260,7 @@ async def migrate_database_schema(
         }
 
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al ejecutar migración: {str(e)}"
-        )
+        raise error_interno("Error al ejecutar migración") from e
 
 
 @router.get("/database/status")
@@ -330,10 +325,7 @@ async def get_database_status(
         }
     
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al obtener estado de la base de datos: {str(e)}"
-        )
+        raise error_interno("Error al obtener estado de la base de datos") from e
 
 
 # ==================== GESTIÓN DE BACKUPS ====================
@@ -371,10 +363,7 @@ async def create_database_backup(
         )
 
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al crear backup: {str(e)}"
-        )
+        raise error_interno("Error al crear backup") from e
 
 
 @router.get("/database/backups", response_model=BackupListResponse)
@@ -412,10 +401,7 @@ async def list_database_backups(
         )
 
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al listar backups: {str(e)}"
-        )
+        raise error_interno("Error al listar backups") from e
 
 
 @router.get("/database/backups/{filename}")
@@ -446,10 +432,7 @@ async def download_backup(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al descargar backup: {str(e)}"
-        )
+        raise error_interno("Error al descargar backup") from e
 
 
 @router.delete("/database/backups/{filename}")
@@ -481,10 +464,7 @@ async def delete_backup(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al eliminar backup: {str(e)}"
-        )
+        raise error_interno("Error al eliminar backup") from e
 
 
 @router.post("/database/restore", response_model=BackupRestoreResponse)
@@ -531,10 +511,7 @@ async def restore_database_backup(
         raise
     except Exception as e:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al restaurar backup: {str(e)}"
-        )
+        raise error_interno("Error al restaurar backup") from e
 
 
 @router.get("/database/backup-config", response_model=BackupConfigSchema)
@@ -612,10 +589,7 @@ async def update_backup_config(
     
     except Exception as e:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al actualizar configuración: {str(e)}"
-        )
+        raise error_interno("Error al actualizar configuración") from e
 
 
 def _cleanup_old_backups(max_archivos: int):
@@ -648,10 +622,7 @@ async def get_scheduler_status(
         }
     
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al obtener estado del scheduler: {str(e)}"
-        )
+        raise error_interno("Error al obtener estado del scheduler") from e
 
 
 # ─────────────────────────────────────────────────────────────────────────────

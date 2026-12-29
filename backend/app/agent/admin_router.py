@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.database.db import get_db
 from app.models.usuario import Usuario
 from app.dependencies import requiere_superadmin
+from app.utils.errores import error_interno
 from . import storage, persona_loader
 from .schemas import AgentConfigIn, AgentConfigOut, ProviderModelInfo, PersonaFile
 from .providers import get_provider
@@ -88,7 +89,7 @@ async def openai_oauth_start(_: Usuario = Depends(requiere_superadmin)):
     try:
         return await start_oauth_flow()
     except Exception as e:
-        raise HTTPException(502, f"Error iniciando flujo OAuth con OpenAI: {e}")
+        raise error_interno("Error al conectar con OpenAI", 502) from e
 
 
 @router.get("/oauth/openai/callback", response_class=HTMLResponse)
@@ -157,7 +158,7 @@ async def copilot_oauth_start(_: Usuario = Depends(requiere_superadmin)):
     try:
         return await start_device_code_flow()
     except Exception as e:
-        raise HTTPException(502, f"Error iniciando flujo OAuth con GitHub: {e}")
+        raise error_interno("Error al conectar con GitHub", 502) from e
 
 
 @router.post("/oauth/copilot/poll")

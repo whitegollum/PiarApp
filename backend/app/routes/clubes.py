@@ -25,6 +25,7 @@ from app.schemas.noticia import NoticiaResponse
 from app.services.invitacion_service import InvitacionService
 from app.dependencies import get_current_user, requiere_admin, requiere_miembro, requiere_superadmin, rol_en_club
 from app.config import settings
+from app.utils.errores import error_interno
 
 router = APIRouter()
 
@@ -792,10 +793,7 @@ async def generar_datos_ejemplo(
         
     except Exception as e:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al generar datos de ejemplo: {str(e)}"
-        )
+        raise error_interno("Error al generar datos de ejemplo") from e
 
 
 

@@ -249,7 +249,7 @@ async def _exchange_code(code: str, code_verifier: str) -> dict:
             },
         )
         if r.status_code != 200:
-            raise RuntimeError(f"Token exchange failed: {r.status_code} {r.text}")
+            raise RuntimeError(f"OpenAI no ha aceptado el código ({r.status_code}). Vuelve a iniciar la conexión.")
         return r.json()
 
 

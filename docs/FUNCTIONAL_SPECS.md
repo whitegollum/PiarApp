@@ -37,6 +37,11 @@ Este documento describe detalladamente las funcionalidades del sistema
   - Usar foto de perfil de Google (opcional)
 - Recuperación de contraseña por email
 
+- Entrada en Robots (web de torneos) con la cuenta de PiarApp, desde la v2
+  - Robots envía a `/autorizar`; se elige «Continuar», «Usar otra cuenta» o «Cancelar»
+  - Robots recibe el nombre, los clubes activos y el rol en cada uno; nunca la contraseña ni el email
+  - Contrato completo: [peticion-piarapp.md](especificaciones/peticion-piarapp.md)
+
 #### Flujo de Recuperación de Contraseña
 
 **Objetivo:** Permitir al usuario restablecer su contraseña cuando la olvida, mediante un token seguro enviado por email.

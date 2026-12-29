@@ -22,6 +22,7 @@ const Chat = lazy(() => import('./pages/Chat'))
 const Premios = lazy(() => import('./pages/Premios'))
 const Config = lazy(() => import('./pages/Config'))
 const Alertas = lazy(() => import('./pages/Alertas'))
+const Autorizar = lazy(() => import('./pages/Autorizar'))
 
 const Privada = () => useAuth().usuario ? <Marco><Suspense fallback={<Huesos />}><Outlet /></Suspense></Marco> : <Navigate to="/auth/login" replace />
 
@@ -31,6 +32,7 @@ export default function App() {
     <AuthProvider><UIProvider><BrowserRouter>
       <Routes>
         <Route path="/invitado/:tokenQr" element={<Suspense fallback={null}><Invitado /></Suspense>} />
+        <Route path="/autorizar" element={<Suspense fallback={null}><Autorizar /></Suspense>} />
         <Route path="/auth/login" element={<Acceso.Login />} />
         <Route path="/auth/registro" element={<Acceso.Registro />} />
         <Route path="/auth/setup-inicial" element={<Acceso.PrimerAcceso />} />

@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form, Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database.db import get_db
@@ -27,6 +28,25 @@ def _parse_datetime(value: Optional[str]) -> Optional[datetime]:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Formato de fecha invalido, usa ISO-8601"
         ) from exc
+
+
+def _verificar_acceso(db: Session, solicitante: Usuario, titular_id: int) -> None:
+    """Solo el titular, un administrador activo de uno de sus clubes o un superadmin."""
+    if solicitante.id == titular_id or solicitante.es_superadmin:
+        return
+
+    clubes_del_titular = select(MiembroClub.club_id).where(MiembroClub.usuario_id == titular_id)
+    es_admin = db.query(MiembroClub).filter(
+        MiembroClub.usuario_id == solicitante.id,
+        MiembroClub.rol.in_(["administrador", "propietario"]),
+        MiembroClub.estado == "activo",
+        MiembroClub.club_id.in_(clubes_del_titular),
+    ).first()
+    if not es_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permisos para ver la documentación de este usuario"
+        )
 
 
 def _to_response(doc: DocumentacionReglamentaria) -> DocumentacionResponse:
@@ -178,9 +198,8 @@ async def obtener_documentacion_usuario(
     current_user: Usuario = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    # TODO: Refinar permisos. Por ahora, permitimos acceso autenticado para MVP.
-    # Idealmente solo admin de club compartidos o superadmin.
-    
+    _verificar_acceso(db, current_user, usuario_id)
+
     doc = db.query(DocumentacionReglamentaria).filter(
         DocumentacionReglamentaria.usuario_id == usuario_id
     ).first()
@@ -200,7 +219,8 @@ async def descargar_rc_usuario(
     current_user: Usuario = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    # TODO: Refinar permisos.
+    _verificar_acceso(db, current_user, usuario_id)
+
     doc = db.query(DocumentacionReglamentaria).filter(
         DocumentacionReglamentaria.usuario_id == usuario_id
     ).first()
@@ -225,7 +245,8 @@ async def descargar_carnet_usuario(
     current_user: Usuario = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    # TODO: Refinar permisos.
+    _verificar_acceso(db, current_user, usuario_id)
+
     doc = db.query(DocumentacionReglamentaria).filter(
         DocumentacionReglamentaria.usuario_id == usuario_id
     ).first()

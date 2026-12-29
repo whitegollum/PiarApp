@@ -3,16 +3,18 @@ import uuid
 import httpx
 import pytest
 from app.main import app
+from tests.ayudas import hacer_superadmin
 
 
 async def create_user_and_login(client: httpx.AsyncClient, suffix: str = ""):
-    """Helper: registrar usuario y hacer login, devolver token"""
+    """Helper: registrar un superadmin (puede crear clubes) y hacer login, devolver token"""
     email = f"test-tareas-{uuid.uuid4().hex[:8]}{suffix}@example.com"
     await client.post("/api/auth/registro", json={
         "nombre_completo": f"Test User {suffix}",
         "email": email,
         "password": "Password123"
     })
+    hacer_superadmin(email)
     login_resp = await client.post("/api/auth/login", json={
         "email": email, "password": "Password123"
     })
@@ -24,9 +26,11 @@ async def create_club(client: httpx.AsyncClient, token: str):
     """Helper: crear un club"""
     resp = await client.post("/api/clubes", json={
         "nombre": f"Club Test {uuid.uuid4().hex[:6]}",
+        "slug": f"club-{uuid.uuid4().hex[:8]}",
         "descripcion": "Club de prueba para tareas"
     }, headers={"Authorization": f"Bearer {token}"})
-    return resp.json().get("id")
+    assert resp.status_code == 200, resp.text
+    return resp.json()["id"]
 
 
 def auth_headers(token: str):
@@ -40,8 +44,6 @@ async def test_crud_tareas():
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         token, _ = await create_user_and_login(client, "admin")
         club_id = await create_club(client, token)
-        if not club_id:
-            pytest.skip("No se pudo crear club")
 
         # Crear tarea
         resp = await client.post(
@@ -84,8 +86,6 @@ async def test_inscripcion_desinscripcion():
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         token, _ = await create_user_and_login(client, "admin2")
         club_id = await create_club(client, token)
-        if not club_id:
-            pytest.skip("No se pudo crear club")
 
         # Crear tarea
         resp = await client.post(
@@ -124,8 +124,6 @@ async def test_limite_plazas():
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         token, _ = await create_user_and_login(client, "admin3")
         club_id = await create_club(client, token)
-        if not club_id:
-            pytest.skip("No se pudo crear club")
 
         # Crear tarea con 1 plaza
         resp = await client.post(
@@ -142,10 +140,15 @@ async def test_limite_plazas():
         )
         assert resp.status_code == 200
 
-        # Segundo usuario intenta inscribirse - debería fallar
-        # (usamos el mismo token porque no hay otro miembro - simplemente verificamos el error lógico)
-        # Ya no hay plaza, pero el usuario ya está inscrito, así que testeamos con otro ángulo:
-        # verificamos que la tarea muestra 1 participante y max_participantes = 1
+        # Un segundo usuario ya no cabe
+        otro_token, _ = await create_user_and_login(client, "otro")
+        resp = await client.post(
+            f"/api/clubes/{club_id}/tareas-comunitarias/{tarea_id}/inscribirse",
+            headers=auth_headers(otro_token)
+        )
+        assert resp.status_code == 400
+        assert resp.json()["detail"] == "No hay plazas disponibles"
+
         resp = await client.get(
             f"/api/clubes/{club_id}/tareas-comunitarias/{tarea_id}",
             headers=auth_headers(token)
@@ -162,8 +165,6 @@ async def test_aprobacion_asigna_puntos():
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         token, _ = await create_user_and_login(client, "admin4")
         club_id = await create_club(client, token)
-        if not club_id:
-            pytest.skip("No se pudo crear club")
 
         # Crear tarea
         resp = await client.post(
@@ -202,8 +203,6 @@ async def test_rechazo_sin_puntos():
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         token, _ = await create_user_and_login(client, "admin5")
         club_id = await create_club(client, token)
-        if not club_id:
-            pytest.skip("No se pudo crear club")
 
         # Crear tarea
         resp = await client.post(
@@ -244,8 +243,6 @@ async def test_ranking_orden_correcto():
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         token, _ = await create_user_and_login(client, "admin6")
         club_id = await create_club(client, token)
-        if not club_id:
-            pytest.skip("No se pudo crear club")
 
         # Crear y aprobar dos tareas con puntos diferentes
         for puntos in [10, 25]:
@@ -278,8 +275,6 @@ async def test_periodos_premios():
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         token, _ = await create_user_and_login(client, "admin7")
         club_id = await create_club(client, token)
-        if not club_id:
-            pytest.skip("No se pudo crear club")
 
         # Crear periodo
         resp = await client.post(

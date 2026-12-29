@@ -3,20 +3,8 @@ import uuid
 import httpx
 import pytest
 
-from app.database.db import SessionLocal
 from app.main import app
-from app.models.usuario import Usuario
-
-
-def _set_superadmin(email: str) -> None:
-    db = SessionLocal()
-    try:
-        usuario = db.query(Usuario).filter(Usuario.email == email).first()
-        if usuario:
-            usuario.es_superadmin = True
-            db.commit()
-    finally:
-        db.close()
+from tests.ayudas import hacer_superadmin
 
 
 async def _register_and_login(client: httpx.AsyncClient) -> tuple[str, str]:
@@ -68,7 +56,7 @@ async def test_admin_email_config_flow():
 
     async with client:
         email, _ = await _register_and_login(client)
-        _set_superadmin(email)
+        hacer_superadmin(email)
 
         login_response = await client.post(
             "/api/auth/login",
@@ -109,5 +97,6 @@ async def test_admin_email_config_flow():
             headers={"Authorization": f"Bearer {token}"},
             json={"to_email": "test@example.com"}
         )
-        assert test_response.status_code == 200
-        assert "message" in test_response.json()
+        # Sin servidor SMTP no es un fallo interno: falta configurarlo
+        assert test_response.status_code == 400
+        assert "SMTP" in test_response.json()["detail"]

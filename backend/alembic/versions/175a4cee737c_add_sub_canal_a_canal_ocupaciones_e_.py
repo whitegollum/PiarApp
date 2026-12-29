@@ -17,11 +17,14 @@ depends_on = None
 
 
 def upgrade() -> None:
-    with op.batch_alter_table('canal_ocupaciones', schema=None) as batch_op:
-        batch_op.add_column(sa.Column('sub_canal', sa.String(length=10), nullable=True))
-
-    with op.batch_alter_table('invitado_sesiones', schema=None) as batch_op:
-        batch_op.add_column(sa.Column('sub_canal', sa.String(length=10), nullable=True))
+    # La migración inicial creaba antes las tablas desde los modelos, así que hay
+    # instalaciones en la revisión 0001 que ya tienen estas columnas.
+    inspector = sa.inspect(op.get_bind())
+    for tabla in ('canal_ocupaciones', 'invitado_sesiones'):
+        if 'sub_canal' in {c['name'] for c in inspector.get_columns(tabla)}:
+            continue
+        with op.batch_alter_table(tabla, schema=None) as batch_op:
+            batch_op.add_column(sa.Column('sub_canal', sa.String(length=10), nullable=True))
 
 
 def downgrade() -> None:

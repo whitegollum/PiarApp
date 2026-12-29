@@ -1,15 +1,7 @@
-import os
-
-os.makedirs("backend/data", exist_ok=True)
-os.environ["DATABASE_URL"] = "sqlite:///./backend/data/test_documentacion.db"
-
 import uuid
 
 import httpx
 import pytest
-
-from app.database.db import SessionLocal
-from app.models.usuario import Usuario
 
 from app.main import app
 

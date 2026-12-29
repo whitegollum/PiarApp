@@ -2,20 +2,7 @@ import pytest
 import uuid
 import httpx
 from app.main import app
-from app.database.db import get_db
-from app.models.usuario import Usuario
-
-# Helper to set user as superadmin
-def _set_superadmin(email: str) -> None:
-    """Set a user as superadmin in the database"""
-    db = next(get_db())
-    try:
-        usuario = db.query(Usuario).filter(Usuario.email == email).first()
-        if usuario:
-            usuario.es_superadmin = True
-            db.commit()
-    finally:
-        db.close()
+from tests.ayudas import hacer_superadmin
 
 # Helper to create a unique user and get token
 async def create_user_and_login(client, email=None, make_superadmin=False):
@@ -37,7 +24,7 @@ async def create_user_and_login(client, email=None, make_superadmin=False):
     
     # Set as superadmin if requested
     if make_superadmin:
-        _set_superadmin(email)
+        hacer_superadmin(email)
     
     # Login
     login_resp = await client.post(

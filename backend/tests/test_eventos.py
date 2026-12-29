@@ -2,6 +2,7 @@ import pytest
 import uuid
 import httpx
 from app.main import app
+from tests.ayudas import hacer_superadmin
 from datetime import datetime, timedelta
 
 # Helper (copied from test_noticias for independence, normally should be in conftest or utils)
@@ -20,6 +21,8 @@ async def create_user_and_login(client, email=None):
         }
     )
     assert reg_resp.status_code == 200, f"Registration failed: {reg_resp.text}"
+    
+    hacer_superadmin(email)
     
     # Login
     login_resp = await client.post(

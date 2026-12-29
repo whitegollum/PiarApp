@@ -1,59 +1,10 @@
-import os
-# Set env var BEFORE importing app
-os.environ["DATABASE_URL"] = "sqlite:///./test_temp_integration.db"
-
+"""Flujos completos de documentación y de socios"""
 import pytest
-from fastapi import status
-from sqlalchemy import create_engine, text
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
-from fastapi.testclient import TestClient
 
-from app.database.db import Base, get_db
-from app.main import app
-from app.models.socio import Socio
-from app.models.documentacion_reglamentaria import DocumentacionReglamentaria
-from app.models.usuario import Usuario
-from app.models.club import Club
-from app.models.miembro_club import MiembroClub
+from tests.ayudas import hacer_superadmin
 
-# Use in-memory SQLite for tests
-SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
-engine = create_engine(
-    SQLALCHEMY_DATABASE_URL, 
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool
-)
-TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-def override_get_db():
-    try:
-        db = TestingSessionLocal()
-        yield db
-    finally:
-        db.close()
-
-app.dependency_overrides[get_db] = override_get_db
-
-@pytest.fixture(scope="module")
-def client():
-    # Debug: Check if tables are registered
-    print(f"Registered tables: {Base.metadata.tables.keys()}")
-    
-    # Create tables
-    Base.metadata.create_all(bind=engine)
-    
-    # Debug: Check if tables exist in DB
-    with engine.connect() as conn:
-        result = conn.execute(text("SELECT name FROM sqlite_master WHERE type='table';"))
-        tables = [row[0] for row in result]
-        print(f"Existing tables in DB: {tables}")
-        
-    with TestClient(app) as c:
-        yield c
-    Base.metadata.drop_all(bind=engine)
-
-@pytest.fixture(scope="module")
+@pytest.fixture
 def auth_headers(client):
     """Create a user and return auth headers"""
     # Create user
@@ -82,7 +33,7 @@ def auth_headers(client):
         raise ValueError(f"No access token returned: {data}")
     return {"Authorization": f"Bearer {token}"}
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def admin_headers(client):
     """Create an admin user and return auth headers"""
     admin_data = {
@@ -93,15 +44,7 @@ def admin_headers(client):
     # Fix: endpoint is /registro
     client.post("/api/auth/registro", json=admin_data)
     
-    # Elevate to admin manually
-    db = TestingSessionLocal()
-    user = db.query(Usuario).filter(Usuario.email == "admin@example.com").first()
-    if user:
-        user.es_superadmin = True
-        if hasattr(user, 'rol'):
-            user.rol = "superadmin"
-        db.commit()
-    db.close()
+    hacer_superadmin("admin@example.com")
     
     # Fix: endpoint is /login
     login_data = {"email": "admin@example.com", "password": "password123"}
@@ -183,7 +126,7 @@ def test_socio_flow(client, auth_headers, admin_headers):
     assert response.status_code == 200
 
     # 5. Get Photo
-    response = client.get(f"/api/socios/{socio_id}/foto")
+    response = client.get(f"/api/socios/{socio_id}/foto", headers=admin_headers)
     assert response.status_code == 200
     assert response.content == b'photoblob'
     assert response.headers["content-type"] == "image/jpeg"

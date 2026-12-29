@@ -3,8 +3,7 @@ import uuid
 import httpx
 import pytest
 from app.main import app
-from app.database.db import SessionLocal
-from app.models.usuario import Usuario
+from tests.ayudas import hacer_superadmin
 
 
 async def create_user_and_login(client: httpx.AsyncClient, suffix: str = ""):
@@ -14,15 +13,7 @@ async def create_user_and_login(client: httpx.AsyncClient, suffix: str = ""):
         "email": email,
         "password": "Password123"
     })
-    # Make user superadmin so they can create clubs
-    db = SessionLocal()
-    try:
-        user = db.query(Usuario).filter(Usuario.email == email).first()
-        if user:
-            user.es_superadmin = True
-            db.commit()
-    finally:
-        db.close()
+    hacer_superadmin(email)
     login_resp = await client.post("/api/auth/login", json={
         "email": email, "password": "Password123"
     })
@@ -37,22 +28,21 @@ async def create_club(client: httpx.AsyncClient, token: str):
         "slug": slug,
         "descripcion": "Club funcional"
     }, headers={"Authorization": f"Bearer {token}"})
-    return resp.json().get("id")
+    assert resp.status_code == 200, resp.text
+    return resp.json()["id"]
 
 
 def auth_headers(token: str):
     return {"Authorization": f"Bearer {token}"}
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_flujo_completo_feliz():
     """Admin crea tarea -> Usuario se inscribe -> Admin aprueba -> Puntos en ranking"""
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         token, _ = await create_user_and_login(client, "flow1")
         club_id = await create_club(client, token)
-        if not club_id:
-            pytest.skip("No se pudo crear club")
 
         # 1. Crear tarea
         resp = await client.post(
@@ -94,15 +84,13 @@ async def test_flujo_completo_feliz():
         assert resp.json()["estado"] == "completada"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_flujo_rechazo():
     """Admin crea -> Usuario se inscribe -> Admin rechaza -> Sin puntos"""
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         token, _ = await create_user_and_login(client, "flow2")
         club_id = await create_club(client, token)
-        if not club_id:
-            pytest.skip("No se pudo crear club")
 
         # Crear e inscribirse
         resp = await client.post(
@@ -140,15 +128,13 @@ async def test_flujo_rechazo():
         assert data["motivo_rechazo"] == "No se realizó la tarea"
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_flujo_periodo_completo():
     """Crear periodo -> Realizar tareas -> Cerrar periodo -> Confirmar premios"""
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         token, _ = await create_user_and_login(client, "flow3")
         club_id = await create_club(client, token)
-        if not club_id:
-            pytest.skip("No se pudo crear club")
 
         # Crear periodo
         resp = await client.post(
@@ -214,23 +200,23 @@ async def test_flujo_periodo_completo():
         assert resp.json()["premios"][0]["confirmado"] is True
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_filtros_tareas():
     """Verificar que los filtros funcionan correctamente"""
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         token, _ = await create_user_and_login(client, "flow4")
         club_id = await create_club(client, token)
-        if not club_id:
-            pytest.skip("No se pudo crear club")
 
         # Crear tareas con diferentes categorías y prioridades
-        await client.post(f"/api/clubes/{club_id}/tareas-comunitarias",
-            json={"titulo": "T1", "puntos": 5, "categoria": "limpieza", "prioridad": "alta"},
+        resp = await client.post(f"/api/clubes/{club_id}/tareas-comunitarias",
+            json={"titulo": "Tarea 1", "puntos": 5, "categoria": "limpieza", "prioridad": "alta"},
             headers=auth_headers(token))
-        await client.post(f"/api/clubes/{club_id}/tareas-comunitarias",
-            json={"titulo": "T2", "puntos": 10, "categoria": "evento", "prioridad": "baja"},
+        assert resp.status_code == 200
+        resp = await client.post(f"/api/clubes/{club_id}/tareas-comunitarias",
+            json={"titulo": "Tarea 2", "puntos": 10, "categoria": "evento", "prioridad": "baja"},
             headers=auth_headers(token))
+        assert resp.status_code == 200
 
         # Filtrar por categoría
         resp = await client.get(
@@ -239,7 +225,7 @@ async def test_filtros_tareas():
         )
         assert resp.status_code == 200
         tareas = resp.json()
-        assert all(t["categoria"] == "limpieza" for t in tareas)
+        assert [t["titulo"] for t in tareas] == ["Tarea 1"]
 
         # Filtrar por prioridad
         resp = await client.get(
@@ -248,4 +234,4 @@ async def test_filtros_tareas():
         )
         assert resp.status_code == 200
         tareas = resp.json()
-        assert all(t["prioridad"] == "alta" for t in tareas)
+        assert [t["titulo"] for t in tareas] == ["Tarea 1"]

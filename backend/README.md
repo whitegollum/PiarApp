@@ -72,6 +72,16 @@ backend/
 └── .env.example         # Variables de entorno ejemplo
 ```
 
+## Pruebas
+
+Desde `backend/`, con las dependencias instaladas:
+
+```
+python -m pytest
+```
+
+Cada prueba usa una base de datos temporal y vacía (`tests/conftest.py`): no tocan los datos de desarrollo ni envían correos.
+
 ## Estado actual
 
 - Autenticacion JWT y refresh token.
@@ -82,7 +92,7 @@ backend/
 
 ## Proximos pasos
 
-1. Agregar tests unitarios e integracion.
+1. Ampliar las pruebas.
 2. Mejorar cobertura de validaciones y errores.
 3. Preparar migraciones y despliegue.
 

@@ -7,7 +7,7 @@ export interface Socio {
   club_id: number;
   usuario_id: number;
   nombre: string;
-  email: string;
+  email?: string | null; // Los datos personales solo llegan al titular y a los administradores
   telefono?: string;
   fecha_nacimiento?: string; // ISO string
   direccion?: string;

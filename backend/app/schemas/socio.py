@@ -39,6 +39,8 @@ class SocioUpdate(BaseModel):
 
 class SocioResponse(SocioBase):
     """Esquema para respuesta de datos de socio"""
+    # Los datos personales llegan vacíos a quien no es el titular ni administrador
+    email: Optional[EmailStr] = None
     id: int
     club_id: int
     usuario_id: int

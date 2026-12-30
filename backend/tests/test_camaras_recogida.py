@@ -22,6 +22,7 @@ from PIL import Image
 from app.config import settings
 from app.database.db import engine
 from app.models.camara import Camara
+from app.services import camaras_config_service as cfg
 from app.services import camaras_service as cs
 from app.services import data_transfer
 from app.services import recogida_service as rs
@@ -130,7 +131,7 @@ def club(db):
 
 @pytest.fixture
 def camara(db, raiz, club):
-    return cs.dar_de_alta(db, 1, "ranchito", "Pista")
+    return cfg.dar_de_alta(db, 1, "ranchito", "Pista")
 
 
 @pytest.fixture
@@ -288,7 +289,7 @@ def test_https_exige_un_certificado_valido(camara_web, local, tmp_path, monkeypa
 # ==================== TAREA ====================
 
 def activa(db, camara, url):
-    rs.configurar(db, camara, url, True)
+    cfg.editar(db, camara, url=url, origen="http")
 
 
 def test_recoge_archiva_y_anota(db, camara, camara_web, local):
@@ -309,7 +310,7 @@ def test_si_se_pasa_a_ftp_con_una_foto_en_camino_se_descarta(db, camara, monkeyp
     def cambia_mientras_tanto(_):
         from app.database.db import SessionLocal
         with SessionLocal() as otra:
-            rs.configurar(otra, otra.query(Camara).one(), None, False)
+            cfg.editar(otra, otra.query(Camara).one(), origen="ftp")
         return JPEG
 
     monkeypatch.setattr(rs, "descargar", cambia_mientras_tanto)
@@ -318,28 +319,11 @@ def test_si_se_pasa_a_ftp_con_una_foto_en_camino_se_descarta(db, camara, monkeyp
     assert list(cs.carpeta_recogida(1).iterdir()) == [] and cs.imagenes_archivadas(1) == {}
 
 
-def test_la_recogida_decide_el_origen(db, camara):
-    """ORI-1, ORI-4, ORI-5."""
-    with pytest.raises(ReglaIncumplida):
-        rs.configurar(db, camara, None, True)
-    db.rollback()
-    assert db.query(Camara).one().origen == "ftp"
-    rs.configurar(db, camara, "http://c.example/", None)
-    assert camara.origen == "ftp", "Guardar la dirección no cambia el origen"
-    rs.configurar(db, camara, None, True)
-    assert camara.origen == "http"
-    rs.configurar(db, camara, None, False)
-    assert camara.origen == "ftp" and rs.servidor(camara) == "c.example"
-    rs.configurar(db, camara, None, True)
-    rs.configurar(db, camara, "", None)
-    assert camara.origen == "ftp" and camara.url_recogida is None
-
-
 def test_una_que_falla_no_retrasa_a_la_otra(db, camara, camara_web, local, monkeypatch, caplog):
     """CAM-41."""
     caplog.set_level(logging.INFO)
     monkeypatch.setattr(rs, "PLAZO", 1)
-    otra = cs.dar_de_alta(db, 2, "ranchito", "Cielo")
+    otra = cfg.dar_de_alta(db, 2, "ranchito", "Cielo")
     activa(db, camara, camara_web.url + "/callada")
     activa(db, otra, camara_web.url + "/foto.jpg")
     inicio = time.monotonic()
@@ -350,7 +334,7 @@ def test_una_que_falla_no_retrasa_a_la_otra(db, camara, camara_web, local, monke
     db.refresh(otra)
     assert camara.recogida_error == "La cámara no responde a tiempo" and otra.recogida_error is None
     assert caplog.text.count("recogida sin imagen") == 1, "Solo se anota el cambio"
-    rs.configurar(db, camara, None, True)
+    cfg.editar(db, camara, origen="http")
     db.query(Camara).filter(Camara.numero == 1).update({Camara.url_recogida: rs.cifrar(camara_web.url + "/foto.jpg")})
     db.commit()
     rs.recoger(db, AHORA + timedelta(minutes=2))
@@ -360,7 +344,7 @@ def test_una_que_falla_no_retrasa_a_la_otra(db, camara, camara_web, local, monke
 def test_se_piden_a_la_vez(db, camara, monkeypatch):
     """CAM-41: ninguna termina hasta que las dos han empezado."""
     activa(db, camara, "http://una.example/")
-    activa(db, cs.dar_de_alta(db, 2, "ranchito", "Cielo"), "http://otra.example/")
+    activa(db, cfg.dar_de_alta(db, 2, "ranchito", "Cielo"), "http://otra.example/")
     las_dos = threading.Barrier(2, timeout=5)
     monkeypatch.setattr(rs, "descargar", lambda url: las_dos.wait() is None or JPEG)
     assert rs.recoger(db, AHORA) == 2
@@ -368,9 +352,9 @@ def test_se_piden_a_la_vez(db, camara, monkeypatch):
 
 def test_solo_las_activas(db, camara, camara_web, local):
     activa(db, camara, camara_web.url + "/foto.jpg")
-    rs.configurar(db, camara, None, False)
+    cfg.editar(db, camara, origen="ftp")
     assert rs.recoger(db, AHORA) == 0
-    rs.configurar(db, camara, None, True)
+    cfg.editar(db, camara, origen="http")
     camara.origen = "desactivada"
     db.commit()
     assert rs.recoger(db, AHORA) == 0
@@ -426,40 +410,14 @@ def test_se_programa_cada_minuto(monkeypatch):
 # ==================== CONFIGURACIÓN ====================
 
 def url_de(club, resto="", numero=1):
-    return f"/api/clubes/{club.id}/camaras/{numero}/recogida{resto}"
-
-
-def test_poner_cambiar_activar_y_quitar(client, db, club, camara, admin):
-    """CAM-35, CAM-39."""
-    lista = f"/api/clubes/{club.id}/camaras"
-    inicial = {"numero": 1, "nombre": "Pista", "tiene_url": False, "servidor": None,
-               "recogida_activa": False, "recogida_intento_en": None, "recogida_error": None}
-    assert client.get(lista, headers=admin).json() == [inicial]
-
-    r = client.put(url_de(club), json={"url": " http://ana:SECRETO@camara.example/f?pwd=SECRETO ", "activa": True}, headers=admin)
-    assert r.status_code == 200 and "SECRETO" not in r.text
-    assert r.json() == {**inicial, "tiene_url": True, "servidor": "camara.example", "recogida_activa": True}
-    db.expire_all()
-    assert "SECRETO" not in camara.url_recogida and "camara" not in camara.url_recogida
-    assert rs.descifrar(camara.url_recogida) == "http://ana:SECRETO@camara.example/f?pwd=SECRETO"
-
-    # Sin URL en la petición, se conserva
-    r = client.put(url_de(club), json={"activa": False}, headers=admin).json()
-    assert r["servidor"] == "camara.example" and not r["recogida_activa"]
-    camara.recogida_error, camara.recogida_intento_en = "algo", AHORA
-    db.commit()
-    assert client.get(lista, headers=admin).json()[0]["recogida_intento_en"] in ("2026-12-30T12:00:00Z", "2026-12-30T12:00:00+00:00")
-    r = client.put(url_de(club), json={"url": "https://otra.example/"}, headers=admin).json()
-    assert r["servidor"] == "otra.example" and r["recogida_error"] is None
-    client.put(url_de(club), json={"activa": True}, headers=admin)
-    assert client.put(url_de(club), json={"url": ""}, headers=admin).json() == inicial
+    return f"/api/clubes/{club.id}/camaras/{numero}{resto}"
 
 
 @pytest.mark.parametrize("mala", ["rtsp://ana:SECRETO@c.example/", "ana:SECRETO@c.example", "http://", "file:///etc/passwd",
                                   "http://c.example:SECRETO/", "http://c.example/" + "SECRETO" * 400])
-@pytest.mark.parametrize("resto, metodo", [("", "PUT"), ("/probar", "POST")])
+@pytest.mark.parametrize("resto, metodo", [("", "PUT"), ("/recogida/probar", "POST")])
 def test_direcciones_que_no_valen(client, db, club, camara, admin, mala, resto, metodo):
-    r = client.request(metodo, url_de(club, resto), json={"url": mala}, headers=admin)
+    r = client.request(metodo, url_de(club, resto), json={"url": mala, "origen": "http"}, headers=admin)
     assert r.status_code == 422 and isinstance(r.json()["detail"], str)
     assert "SECRETO" not in r.text
     db.expire_all()
@@ -476,21 +434,20 @@ def test_sin_clave_de_cifrado_no_se_guarda(client, db, club, camara, admin, monk
 def test_si_cambia_la_clave_de_cifrado_se_explica(client, db, club, camara, admin, monkeypatch):
     activa(db, camara, "http://c.example/")
     monkeypatch.setattr(settings, "camaras_clave_cifrado", Fernet.generate_key().decode())
-    fila = client.get(f"/api/clubes/{club.id}/camaras", headers=admin).json()[0]
+    fila = client.get(f"/api/clubes/{club.id}/camaras", headers=admin).json()["camaras"][0]
     assert fila["tiene_url"] and fila["servidor"] is None
     rs.recoger(db, AHORA)
     db.refresh(camara)
     assert "vuelve a escribirla" in camara.recogida_error
 
 
-def test_activar_o_probar_sin_direccion(client, club, camara, admin):
-    assert client.put(url_de(club), json={"activa": True}, headers=admin).status_code == 400
-    assert client.post(url_de(club, "/probar"), json={}, headers=admin).status_code == 400
+def test_probar_sin_direccion(client, club, camara, admin):
+    assert client.post(url_de(club, "/recogida/probar"), json={}, headers=admin).status_code == 400
 
 
 def test_probar(client, db, club, camara, admin, camara_web, local):
     """CAM-37: dice si vale, sin enseñar la imagen ni guardar nada."""
-    probar = url_de(club, "/probar")
+    probar = url_de(club, "/recogida/probar")
     r = client.post(probar, json={"url": camara_web.url + "/foto.jpg"}, headers=admin)
     assert r.json() == {"valida": True, "bytes": len(JPEG), "motivo": None}
     r = client.post(probar, json={"url": camara_web.url + "/html"}, headers=admin)
@@ -506,18 +463,10 @@ def test_probar_no_retiene_la_base_de_datos(client, club, camara, admin, monkeyp
         pytest.skip("Este motor no reserva conexiones")
     abiertas = []
     monkeypatch.setattr(rs, "descargar", lambda url: abiertas.append(engine.pool.checkedout()) or JPEG)
-    ruta = url_de(club, "/probar")
+    ruta = url_de(club, "/recogida/probar")
     antes = engine.pool.checkedout()
     assert client.post(ruta, json={"url": "http://c.example/"}, headers=admin).json()["valida"]
     assert abiertas == [antes]
-
-
-def test_la_camara_de_otro_club_no_existe(client, db, club, camara, admin):
-    otro = crear_club(db, "otro", crear_usuario(db, "otra"))
-    cs.dar_de_alta(db, 2, "otro", "Ajena")
-    assert [c["numero"] for c in client.get(f"/api/clubes/{club.id}/camaras", headers=admin).json()] == [1]
-    assert client.put(url_de(club, numero=2), json={"url": "http://c.example/"}, headers=admin).status_code == 404
-    assert client.post(url_de(club, "/probar", 2), json={"url": "http://c.example/"}, headers=admin).status_code == 404
 
 
 def test_en_la_copia_va_cifrada(db, camara):

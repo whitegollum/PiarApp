@@ -6,7 +6,7 @@ import { useApi } from '../lib/hooks'
 import type { Club, Codigo } from '../lib/types'
 import { useClub } from '../components/Club'
 import { Campo, Formulario, nulo, numero, Valores } from '../components/Formulario'
-import { Recogida } from '../components/Recogida'
+import { CamarasClub } from '../components/CamarasClub'
 import { Carga, Chips, Fila, Head, Interruptor, useAccion, useUI, Vacio } from '../components/ui'
 import { KeyRound } from 'lucide-react'
 
@@ -64,7 +64,7 @@ export default function Config() {
   return <section className="card estrecho"><Head t="Configuración" volver={`${base}/mas`} />
     <Chips v={tab} on={setTab} o={[['club', 'Club'], ['campo', 'Campo'], ['codigo', 'Código de acceso'], ['docs', 'Documentos'], ['colores', 'Colores']]} />
     {tab === 'club' && <Datos key="club" campos={[{ k: 'nombre', l: 'Nombre', req: true, largo: [3, 100] }, { k: 'descripcion', l: 'Descripción', t: 'area', largo: [0, 500] }, { k: 'logo_url', l: 'Logo', t: 'imagen' }, { k: 'email_contacto', l: 'Email de contacto', t: 'email' }, { k: 'telefono', l: 'Teléfono', t: 'tel' }, { k: 'sitio_web', l: 'Web', t: 'url', ph: 'https://' }]} />}
-    {tab === 'campo' && <><Datos key="campo" campos={[{ k: 'pais', l: 'País', medio: true }, { k: 'region', l: 'Región', medio: true }, { k: 'latitud', l: 'Latitud', t: 'number', paso: 'any', min: -90, max: 90, medio: true }, { k: 'longitud', l: 'Longitud', t: 'number', paso: 'any', min: -180, max: 180, medio: true, ayuda: 'Se usa para el viento de Inicio' }, { k: 'rtsp_url', l: 'Dirección de la cámara', ph: 'https://…/stream.m3u8', ayuda: 'Para verla en el navegador tiene que ser HLS (.m3u8), no rtsp://' }]} pie={f => <Ubicacion fijar={f} />} /><Recogida /></>}
+    {tab === 'campo' && <><Datos key="campo" campos={[{ k: 'pais', l: 'País', medio: true }, { k: 'region', l: 'Región', medio: true }, { k: 'latitud', l: 'Latitud', t: 'number', paso: 'any', min: -90, max: 90, medio: true }, { k: 'longitud', l: 'Longitud', t: 'number', paso: 'any', min: -180, max: 180, medio: true, ayuda: 'Se usa para el viento de Inicio' }, { k: 'rtsp_url', l: 'Dirección de la cámara', ph: 'https://…/stream.m3u8', ayuda: 'Para verla en el navegador tiene que ser HLS (.m3u8), no rtsp://' }]} pie={f => <Ubicacion fijar={f} />} /><CamarasClub /></>}
     {tab === 'codigo' && <CodigoAcceso />}
     {tab === 'docs' && <><Avisos /><div className="mt" /><Datos key="docs" campos={[{ k: 'ayuda_documentacion_md', l: 'Texto de ayuda para los socios', t: 'area', filas: 10, ayuda: 'Admite Markdown: títulos, listas y enlaces' }]} /></>}
     {tab === 'colores' && <><p className="mute" style={{ marginBottom: 14 }}>Son los colores del club en la versión clásica. Aquí el tema es siempre rosa.</p><Datos key="colores" campos={[{ k: 'color_primario', l: 'Principal', t: 'color' }, { k: 'color_secundario', l: 'Secundario', t: 'color' }, { k: 'color_acento', l: 'Acento', t: 'color' }]} /></>}

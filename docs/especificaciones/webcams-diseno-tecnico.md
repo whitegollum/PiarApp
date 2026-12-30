@@ -230,6 +230,8 @@ Hay que añadir el modelo a la lista de `data_transfer.py`, para que la ficha en
 
 ### Configurar la recogida
 
+*Sustituido por el [diseño de `ORI`](webcams-origen-diseno-tecnico.md#api): la ruta `PUT …/recogida` ya no existe, y la lista tiene otra forma.*
+
 Solo para administradores del club, con `requiere_admin`. Ninguna de estas rutas devuelve imágenes ni la URL completa:
 
 | Ruta | Qué hace |
@@ -241,6 +243,8 @@ Solo para administradores del club, con `requiere_admin`. Ninguna de estas rutas
 Errores: 401 sin sesión, 403 si no es administrador, 404 si la cámara es de otro club, 422 si la dirección no es `http` o `https`, y 400 si falta la clave de cifrado en el servidor.
 
 ## Pantallas
+
+*Sustituido por el [diseño de `ORI`](webcams-origen-diseno-tecnico.md#pantallas): el interruptor pasa a ser un selector de origen.*
 
 En la versión 2, **Configuración → pestaña del campo**, un bloque por cámara: URL, interruptor de recogida, botón **Probar** y resultado del último intento. Si ya hay URL, se enseña solo el servidor y la opción de cambiarla. Se avisa de que usar también el FTP en esa cámara gasta el doble de datos.
 

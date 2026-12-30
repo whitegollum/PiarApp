@@ -15,6 +15,7 @@ from PIL import Image
 from app.config import settings
 from app.database.db import engine
 from app.services import animaciones_service as an
+from app.services import camaras_config_service as cfg
 from app.services import camaras_service as cs
 from app.services.scheduler_service import SchedulerService
 from tests.ayudas import cabeceras, crear_club, crear_usuario, unir
@@ -48,7 +49,7 @@ def club(db):
 
 @pytest.fixture
 def camara(db, raiz, club):
-    return cs.dar_de_alta(db, 1, "ranchito", "Pista")
+    return cfg.dar_de_alta(db, 1, "ranchito", "Pista")
 
 
 @pytest.fixture
@@ -137,7 +138,7 @@ def test_desactivada_no_se_anima(db, camara, creados):
 
 
 def test_un_fallo_no_para_a_las_demas_ni_quita_la_anterior(db, camara, monkeypatch, caplog):
-    cs.dar_de_alta(db, 2, "ranchito", "Cielo")
+    cfg.dar_de_alta(db, 2, "ranchito", "Cielo")
     for n in (1, 2):
         archivada(AHORA, b"x", numero=n)
     an.ruta(1, "dia").parent.mkdir(parents=True)
@@ -177,7 +178,7 @@ def test_mes_y_ano_se_hacen_despues_de_la_limpieza(monkeypatch):
 def test_un_club_nuevo_no_hereda_las_animaciones(db, raiz, club):
     an.ruta(1, "anio").parent.mkdir(parents=True)
     an.ruta(1, "anio").write_bytes(b"de otro club")
-    cs.dar_de_alta(db, 1, "ranchito", "Pista")
+    cfg.dar_de_alta(db, 1, "ranchito", "Pista")
     assert not an.ruta(1, "anio").exists()
 
 

@@ -22,6 +22,7 @@ os.environ.update({
     "CAMARAS_DIR": "",
     "CAMARAS_CLAVE_CIFRADO": "",
     "CAMARAS_REDES_PERMITIDAS": "",
+    "FTP_IP_PUBLICA": "",
     "CAMARAS_LIMPIEZA_SIMULADA": "true",
     "OPENAI_API_KEY": "",
 })

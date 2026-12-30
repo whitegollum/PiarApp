@@ -13,7 +13,6 @@ import io
 import logging
 import os
 import re
-import shutil
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -31,7 +30,6 @@ from app.models.camara import Camara
 from app.models.club import Club
 from app.models.usuario import Usuario
 from app.services.email_service import EmailService, ErrorEmail
-from app.utils.errores import ReglaIncumplida
 
 logger = logging.getLogger(__name__)
 
@@ -382,25 +380,3 @@ def _avisar_del_espacio(db: Session, usado: int, maximo: int) -> None:
             logger.error("Aviso de espacio sin enviar: %s", error)
     if enviados:
         avisado.touch()
-
-
-# ==================== ALTA ====================
-
-def dar_de_alta(db: Session, numero: int, slug: str, nombre: str, conservar_imagenes: bool = False,
-                origen: str = "ftp") -> Camara:
-    if numero not in NUMEROS:
-        raise ReglaIncumplida("La cámara tiene que ser la 1 o la 2")
-    club = db.query(Club).filter(Club.slug == slug).first()
-    if not club:
-        raise ReglaIncumplida("No hay ningún club con ese nombre corto")
-    if db.query(Camara.id).filter(Camara.numero == numero).first():
-        raise ReglaIncumplida(f"La cámara {numero} ya está dada de alta")
-    if not conservar_imagenes and imagenes_archivadas(numero):
-        # Podrían ser de otro club que tuvo esta cámara
-        raise ReglaIncumplida(f"La cámara {numero} tiene imágenes archivadas de antes")
-    if not conservar_imagenes:
-        shutil.rmtree(carpeta_animaciones(numero), ignore_errors=True)
-    camara = Camara(club_id=club.id, numero=numero, nombre=nombre, origen=origen)
-    db.add(camara)
-    db.commit()
-    return camara

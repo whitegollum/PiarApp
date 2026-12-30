@@ -1,4 +1,4 @@
-"""Cámaras del club: ver sus imágenes, que solo se obtienen aquí, y configurar la recogida por URL"""
+"""Cámaras del club: ver sus imágenes, que solo se obtienen aquí, y elegir de dónde salen"""
 from datetime import datetime, timezone
 from email.utils import format_datetime
 from typing import Annotated, Literal
@@ -10,14 +10,15 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database.db import get_db
-from app.dependencies import requiere_admin, requiere_miembro
+from app.dependencies import requiere_admin, requiere_miembro, requiere_superadmin
 from app.models.camara import Camara
 from app.models.club import Club
 from app.models.usuario import Usuario
 from app.schemas.camara import (
-    PruebaRequest, PruebaResponse, RecogidaResponse, RecogidaUpdate, WebcamResponse, WebcamsResponse,
+    CamaraCreate, CamaraResponse, CamarasResponse, CamaraUpdate, LibreResponse, PruebaRequest, PruebaResponse,
+    WebcamResponse, WebcamsResponse,
 )
-from app.services import animaciones_service, camaras_service, recogida_service
+from app.services import animaciones_service, camaras_config_service, camaras_service, recogida_service
 from app.utils.errores import ReglaIncumplida
 
 router = APIRouter()
@@ -25,7 +26,8 @@ router = APIRouter()
 Numero = Annotated[int, Path(ge=1, le=2)]
 
 
-def _camara(db: Session, club_id: int, numero: int) -> Camara:
+def _visible(db: Session, club_id: int, numero: int) -> Camara:
+    """La que ven los socios: una desactivada, para ellos, no existe."""
     camara = db.query(Camara).filter(
         Camara.club_id == club_id, Camara.numero == numero, Camara.origen != "desactivada").first()
     if not camara:
@@ -79,7 +81,7 @@ def obtener_imagen(
     db: Session = Depends(get_db),
 ):
     """La imagen más reciente, o la animación del último día, mes o año. `Last-Modified` es la hora de la última imagen."""
-    camara = _camara(db, club_id, numero)
+    camara = _visible(db, club_id, numero)
     # La descarga puede ser larga y FastAPI no cierra la sesión hasta que termina
     db.expunge(camara)
     db.close()
@@ -101,40 +103,78 @@ def obtener_imagen(
         "Cache-Control": "private, no-store", "Last-Modified": format_datetime(instante, usegmt=True)})
 
 
-# ==================== RECOGIDA POR URL ====================
+# ==================== CONFIGURACIÓN ====================
 
-def _recogida(camara: Camara) -> RecogidaResponse:
-    intento = camara.recogida_intento_en
-    if intento and intento.tzinfo is None:  # SQLite no guarda la zona
-        intento = intento.replace(tzinfo=timezone.utc)
-    return RecogidaResponse(
-        numero=camara.numero, nombre=camara.nombre, tiene_url=bool(camara.url_recogida),
-        servidor=recogida_service.servidor(camara), recogida_activa=camara.origen == "http",
-        recogida_intento_en=intento, recogida_error=camara.recogida_error)
+def _utc(instante: datetime | None) -> datetime | None:
+    """SQLite no guarda la zona."""
+    return instante.replace(tzinfo=timezone.utc) if instante and instante.tzinfo is None else instante
 
 
-@router.get("/{club_id}/camaras", response_model=list[RecogidaResponse])
+def _respuesta(c: Camara) -> CamaraResponse:
+    return CamaraResponse(
+        numero=c.numero, nombre=c.nombre, origen=c.origen, ultima_imagen_en=_utc(c.ultima_imagen_en),
+        tiene_url=bool(c.url_recogida), servidor=recogida_service.servidor(c),
+        recogida_intento_en=_utc(c.recogida_intento_en), recogida_error=c.recogida_error,
+        ftp=camaras_config_service.datos_ftp(c.numero))
+
+
+def _del_club(db: Session, club_id: int, numero: int, para_cambiar: bool = False) -> Camara:
+    camara = camaras_config_service.buscar(db, club_id, numero, para_cambiar)
+    if not camara:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Cámara no encontrada")
+    return camara
+
+
+def _url_no_valida(error: recogida_service.UrlNoValida) -> HTTPException:
+    """No se comprueba en el esquema para no devolver lo recibido: puede llevar una clave."""
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(error))
+
+
+@router.get("/{club_id}/camaras", response_model=CamarasResponse)
 def listar_camaras(club_id: int, current_user: Usuario = Depends(requiere_admin), db: Session = Depends(get_db)):
-    """Cámaras del club y cómo va su recogida."""
-    return [_recogida(c) for c in _activas(db, club_id)]
+    """Cámaras del club, también las desactivadas. A un superadministrador, además, los números libres."""
+    libres = camaras_config_service.libres(db) if current_user.es_superadmin else []
+    return CamarasResponse(
+        ahora=datetime.now(timezone.utc), zona_horaria=_zona(db.get(Club, club_id).zona_horaria),
+        camaras=[_respuesta(c) for c in camaras_config_service.del_club(db, club_id)],
+        libres=[LibreResponse(numero=n, fotos_esperando=fotos, ftp=camaras_config_service.datos_ftp(n))
+                for n, fotos in libres])
 
 
-@router.put("/{club_id}/camaras/{numero}/recogida", response_model=RecogidaResponse)
-def configurar_recogida(
+@router.post("/{club_id}/camaras", response_model=CamaraResponse, status_code=status.HTTP_201_CREATED)
+def asignar_camara(
+    club_id: int,
+    datos: CamaraCreate,
+    current_user: Usuario = Depends(requiere_superadmin),
+    db: Session = Depends(get_db),
+):
+    """Da al club un número libre. Solo un superadministrador: sus fotos en espera podrían ser de otro club."""
+    club = db.get(Club, club_id)
+    if not club:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Club no encontrado")
+    try:
+        return _respuesta(camaras_config_service.asignar(db, club, datos.numero, datos.nombre, datos.origen, datos.url))
+    except camaras_config_service.NumeroOcupado as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
+    except recogida_service.UrlNoValida as error:
+        raise _url_no_valida(error) from error
+
+
+@router.put("/{club_id}/camaras/{numero}", response_model=CamaraResponse)
+def editar_camara(
     club_id: int,
     numero: Numero,
-    datos: RecogidaUpdate,
+    datos: CamaraUpdate,
     current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db),
 ):
-    """Pone, cambia o quita la URL, y activa o para la recogida: activa, el origen es HTTP; parada, FTP."""
-    camara = _camara(db, club_id, numero)
+    """Cambia el nombre, el origen o la dirección. No toca las fotos guardadas."""
+    camara = _del_club(db, club_id, numero, para_cambiar=True)
     try:
-        recogida_service.configurar(db, camara, datos.url, datos.activa)
+        camaras_config_service.editar(db, camara, datos.nombre, datos.origen, datos.url)
     except recogida_service.UrlNoValida as error:
-        # No en el esquema: el 422 de FastAPI devuelve lo recibido, y puede llevar una clave
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(error)) from error
-    return _recogida(camara)
+        raise _url_no_valida(error) from error
+    return _respuesta(camara)
 
 
 @router.post("/{club_id}/camaras/{numero}/recogida/probar", response_model=PruebaResponse)
@@ -146,14 +186,14 @@ def probar_recogida(
     db: Session = Depends(get_db),
 ):
     """Dice si se obtiene una imagen, sin enseñarla."""
-    guardada = _camara(db, club_id, numero).url_recogida
+    guardada = _del_club(db, club_id, numero).url_recogida
     db.close()  # La cámara puede tardar 20 segundos: no se retiene la conexión
     url = (datos.url or "").strip()
     if url:
         try:
             recogida_service.validar_url(url)
         except recogida_service.UrlNoValida as error:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(error)) from error
+            raise _url_no_valida(error) from error
     elif guardada:
         url = recogida_service.descifrar(guardada)
     else:

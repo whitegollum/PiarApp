@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import app.main  # noqa: F401  Registra todos los modelos
 from app.database.db import SessionLocal
 from app.models.camara import Camara
-from app.services import camaras_service
+from app.services import camaras_config_service, camaras_service
 from app.utils.errores import ReglaIncumplida
 
 
@@ -36,7 +36,8 @@ def main(argumentos: list[str] | None = None) -> None:
     with SessionLocal() as db:
         try:
             if a.orden == "alta":
-                camara = camaras_service.dar_de_alta(db, a.numero, a.club, a.nombre, a.conservar_imagenes, a.origen)
+                camara = camaras_config_service.dar_de_alta(
+                    db, a.numero, a.club, a.nombre, a.conservar_imagenes, a.origen)
                 print(f"Cámara {camara.numero}, «{camara.nombre}», dada de alta")
             elif a.orden == "lista":
                 for c in db.query(Camara).order_by(Camara.numero):

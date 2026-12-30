@@ -228,3 +228,8 @@ input::file-selector-button{border:0;border-radius:99px;background:var(--btn);co
 .hero{margin-bottom:12px}
 .o-bien{display:flex;align-items:center;gap:12px;color:var(--mute);margin:14px 0}
 .o-bien::before,.o-bien::after{content:"";flex:1;height:1px;background:var(--line)}
+.orden{display:block;background:var(--raise);border-radius:14px;padding:12px 14px;font:500 14px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;user-select:all}
+.datos{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 16px}
+.datos dt{color:var(--mute)}.datos dd{margin:0;font-weight:650;overflow-wrap:anywhere;user-select:all}
+/* «Desactivada» es más larga que las otras dos: en un móvil estrecho no cabe en un tercio */
+.origen .seg{grid-auto-columns:auto}

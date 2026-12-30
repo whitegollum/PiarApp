@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.config import settings
+from app.services import camaras_config_service as cfg
 from app.services import camaras_service as cs
 from tests.ayudas import cabeceras, crear_club, crear_usuario, unir
 
@@ -31,7 +32,7 @@ def socio(db, club):
 
 @pytest.fixture
 def camara(db, raiz, club):
-    camara = cs.dar_de_alta(db, 1, "ranchito", "Pista")
+    camara = cfg.dar_de_alta(db, 1, "ranchito", "Pista")
     camara.ultima_imagen_en = LLEGADA
     # Lo que un socio no puede ver
     camara.url_recogida, camara.origen, camara.recogida_error = "cifrada", "http", "No responde"
@@ -52,7 +53,7 @@ def pedir(client, club, usuario=None):
 
 def test_un_socio_ve_las_webcams_y_nada_de_la_recogida(client, db, club, camara, socio):
     """VIS-1, VIS-19: la comparación es exacta, para que no se cuele ningún campo."""
-    cs.dar_de_alta(db, 2, "ranchito", "Cielo")
+    cfg.dar_de_alta(db, 2, "ranchito", "Cielo")
     antes = datetime.now(UTC)
     r = pedir(client, club, socio)
     assert r.status_code == 200

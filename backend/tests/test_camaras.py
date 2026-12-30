@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.config import settings
 from app.models.camara import Camara
+from app.services import camaras_config_service as cfg
 from app.services import camaras_service as cs
 from app.services import data_transfer
 from app.services.email_service import EmailService, ErrorEmail
@@ -52,7 +53,7 @@ def club(db):
 
 @pytest.fixture
 def camara(db, raiz, club) -> Camara:
-    return cs.dar_de_alta(db, 1, "ranchito", "Pista")
+    return cfg.dar_de_alta(db, 1, "ranchito", "Pista")
 
 
 def llega(raiz, instante, datos=JPEG, numero=1, nombre=None) -> Path:
@@ -157,7 +158,7 @@ def test_sin_ficha_espera_y_desactivada_se_descarta(db, raiz, camara):
     assert cs.archivar(db) == 0
     assert archivos(raiz) == archivos(raiz, "recogida") == []
     assert archivos(raiz, "entrada") == [f"2/{esperando.name}"]
-    cs.dar_de_alta(db, 2, "ranchito", "Cielo")
+    cfg.dar_de_alta(db, 2, "ranchito", "Cielo")
     assert cs.archivar(db) == 1
 
 
@@ -241,7 +242,7 @@ def test_la_base_de_datos_no_admite_un_origen_imposible(db, camara, cambio):
 
 
 def test_un_fallo_del_disco_no_pierde_imagenes_ni_para_a_la_otra(db, raiz, camara, monkeypatch, caplog):
-    cs.dar_de_alta(db, 2, "ranchito", "Cielo")
+    cfg.dar_de_alta(db, 2, "ranchito", "Cielo")
     llega(raiz, AHORA, numero=1)
     llega(raiz, AHORA, numero=2)
     mover = cs.os.replace
@@ -390,7 +391,7 @@ def test_una_zona_mal_escrita_no_para_a_las_demas(db, raiz, camara, caplog):
     otro = crear_club(db, "otro", crear_usuario(db, "otra"))
     otro.zona_horaria = "Marte/Olympus"
     db.commit()
-    cs.dar_de_alta(db, 2, "otro", "Rara")
+    cfg.dar_de_alta(db, 2, "otro", "Rara")
     assert [r.numero for r in cs.limpiar(db, AHORA)] == [1]
     assert "Cámara 2: no se ha podido limpiar" in caplog.text
 
@@ -479,7 +480,7 @@ ANTERIORES = [
 def test_alta(db, raiz, camara):
     for numero, slug in ((1, "ranchito"), (3, "ranchito"), (2, "no-existe")):
         with pytest.raises(ReglaIncumplida):
-            cs.dar_de_alta(db, numero, slug, "X")
+            cfg.dar_de_alta(db, numero, slug, "X")
     db.add(Camara(club_id=camara.club_id, numero=3, nombre="X"))
     with pytest.raises(IntegrityError):
         db.commit()
@@ -489,8 +490,8 @@ def test_alta(db, raiz, camara):
 def test_no_hereda_las_imagenes_de_otro_club(db, raiz, club):
     archivada(raiz, AHORA)
     with pytest.raises(ReglaIncumplida, match="de antes"):
-        cs.dar_de_alta(db, 1, "ranchito", "Pista")
-    assert cs.dar_de_alta(db, 1, "ranchito", "Pista", conservar_imagenes=True).origen == "ftp"
+        cfg.dar_de_alta(db, 1, "ranchito", "Pista")
+    assert cfg.dar_de_alta(db, 1, "ranchito", "Pista", conservar_imagenes=True).origen == "ftp"
 
 
 def test_la_ficha_entra_en_la_copia_y_las_imagenes_no(db, raiz, camara):

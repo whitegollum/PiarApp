@@ -42,10 +42,15 @@ export interface PuestoRanking { usuario_id: number; nombre: string; puntos_tota
 export interface Premio { id: number; nombre: string; descripcion?: string | null; posicion: number; nombre_usuario?: string | null; confirmado: boolean }
 export interface Periodo { id: number; nombre: string; fecha_inicio: string; fecha_fin: string; tipo: string; estado: string; premios: Premio[] }
 export interface Reciente { tipo: 'noticia' | 'evento' | 'producto'; id: number; titulo: string; fecha: string }
-export interface CamaraRecogida {
-  numero: number; nombre: string; tiene_url: boolean; servidor: string | null; recogida_activa: boolean
-  recogida_intento_en: string | null; recogida_error: string | null
+export type Origen = 'desactivada' | 'ftp' | 'http'
+/** Lo que hay que escribir en la cámara. La contraseña no la conoce PiarApp. */
+export interface DatosFtp { servidor: string | null; puerto: number; usuario: string; carpeta: string }
+export interface CamaraConfig {
+  numero: number; nombre: string; origen: Origen; ultima_imagen_en: string | null; tiene_url: boolean; servidor: string | null
+  recogida_intento_en: string | null; recogida_error: string | null; ftp: DatosFtp
 }
+export interface CamaraLibre { numero: number; fotos_esperando: number; ftp: DatosFtp }
+export interface CamarasConfig { ahora: string; zona_horaria: string; camaras: CamaraConfig[]; libres: CamaraLibre[] }
 export type VistaWebcam = 'reciente' | 'dia' | 'mes' | 'anio'
 export interface Webcam { numero: number; nombre: string; ultima_imagen_en: string | null }
 export interface Webcams { ahora: string; zona_horaria: string; camaras: Webcam[] }

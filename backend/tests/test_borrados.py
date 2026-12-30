@@ -6,6 +6,7 @@ import pytest
 from app.agent.models import ChatMessage, ChatSession
 from app.database.db import Base
 from app.models.asistencia import AsistenciaEvento
+from app.models.camara import Camara
 from app.models.canal import CanalOcupacion
 from app.models.comentario import Comentario
 from app.models.evento import Evento
@@ -40,6 +41,7 @@ def club_lleno(db):
         ChatMessage(session_id=charla.id, role="user", content="Hola"),
         CanalOcupacion(usuario_id=admin.id, club_id=club.id, canal_numero=1),
         InvitadoSesion(club_id=club.id, nombre="I", token="t"),
+        Camara(club_id=club.id, numero=1, nombre="Pista"),
     ])
     db.commit()
     return admin, club, noticia, evento, tarea

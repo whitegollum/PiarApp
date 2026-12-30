@@ -56,6 +56,11 @@ class Settings(BaseSettings):
     upload_folder: str = "./uploads"
     max_upload_size: int = 5242880  # 5MB
     backup_folder: str = "./data/backups"
+
+    # Cámaras. Sin carpeta, sus tareas no se programan
+    camaras_dir: str = ""
+    camaras_max_gb: float = 10
+    camaras_limpieza_simulada: bool = True  # la limpieza diaria solo registra lo que borraría
     
     # Autenticación
     two_factor_enabled: bool = False

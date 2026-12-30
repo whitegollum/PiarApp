@@ -8,6 +8,7 @@ Maneja tareas periódicas como:
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 from datetime import datetime, timedelta
 import logging
 from typing import Optional
@@ -72,6 +73,9 @@ class SchedulerService:
             replace_existing=True
         )
         
+        if settings.camaras_dir:
+            cls._programar_camaras(cls._scheduler)
+
         cls._scheduler.start()
         logger.info("✅ Scheduler iniciado correctamente")
         logger.info("📅 Tareas programadas:")
@@ -80,6 +84,44 @@ class SchedulerService:
         logger.info("  - Reset canales: Diario a las 4:00 AM")
         logger.info("  - Limpieza invitados: Diario a las 4:30 AM")
     
+    @classmethod
+    def _programar_camaras(cls, scheduler):
+        """Tareas de las cámaras. Si coinciden, esperan unas a otras."""
+        for funcion, trigger, id, nombre, margen in (
+            (cls._job_archivar_camaras, IntervalTrigger(seconds=20), 'camaras_archivar', 'Archivado de imágenes de las cámaras', 20),
+            (cls._job_espacio_camaras, CronTrigger(minute=15), 'camaras_espacio', 'Control del espacio de las cámaras', 1800),
+            (cls._job_limpiar_camaras, CronTrigger(hour=0, minute=30), 'camaras_limpieza', 'Limpieza diaria de las cámaras', 3600),
+        ):
+            scheduler.add_job(func=funcion, trigger=trigger, id=id, name=nombre, replace_existing=True,
+                              max_instances=1, coalesce=True, misfire_grace_time=margen)
+        # Anota cada ejecución: con una cada 20 segundos taparía el resto. Los fallos se siguen registrando
+        logging.getLogger("apscheduler.executors.default").setLevel(logging.WARNING)
+        logger.info("  - Cámaras: archivado cada 20 s, espacio cada hora y limpieza%s a las 00:30",
+                    " EN SIMULACIÓN" if settings.camaras_limpieza_simulada else "")
+
+    @classmethod
+    def _job_archivar_camaras(cls):
+        from app.services import camaras_service
+        cls._con_sesion("archivar las imágenes de las cámaras", camaras_service.archivar)
+
+    @classmethod
+    def _job_espacio_camaras(cls):
+        from app.services import camaras_service
+        cls._con_sesion("controlar el espacio de las cámaras", camaras_service.controlar_espacio)
+
+    @classmethod
+    def _job_limpiar_camaras(cls):
+        from app.services import camaras_service
+        cls._con_sesion("limpiar las imágenes de las cámaras", camaras_service.limpiar)
+
+    @staticmethod
+    def _con_sesion(tarea: str, funcion):
+        with SessionLocal() as db:
+            try:
+                funcion(db)
+            except Exception:
+                logger.exception("Error al %s", tarea)
+
     @classmethod
     def shutdown(cls):
         """Detener el scheduler"""

@@ -121,6 +121,49 @@ Si vienes de un despliegue con SQLite y quieres conservar los datos al pasar a P
 3.  Cambia `DATABASE_URL` (en el `.env` que usa Compose) a la URL de PostgreSQL y
     levanta el stack completo: `docker compose up -d`.
 
+## Servidor FTP de las cámaras
+
+Recibe las imágenes de las webcams del ranchito. Va en un proyecto de Compose propio, `ftp-camaras/`, y desplegar PiarApp no lo para. **Solo permite subir**, y viaja sin cifrar: las contraseñas son exclusivas de cada cámara.
+
+**La primera vez**, en el servidor y desde la raíz del repositorio:
+
+1.  Abrir los puertos TCP **21** y **50000-50019** en el cortafuegos del servidor y en el del proveedor, si lo hay. Docker abre los suyos aunque el cortafuegos `ufw` diga lo contrario.
+2.  Crear las carpetas. El `10001` es el usuario del contenedor:
+
+    ```bash
+    sudo install -d -o 10001 -g 10001 -m 750 /srv/piarapp/camaras/entrada /srv/piarapp/ftp
+    ```
+
+3.  Añadir al `.env` la dirección IP pública del servidor, no su nombre: `FTP_IP_PUBLICA=…`
+4.  Dar de alta cada cámara. La contraseña se enseña **una sola vez**:
+
+    ```bash
+    docker compose --env-file .env -f ftp-camaras/docker-compose.yml build
+    docker compose --env-file .env -f ftp-camaras/docker-compose.yml run --rm alta 1
+    docker compose --env-file .env -f ftp-camaras/docker-compose.yml run --rm alta 2
+    ```
+
+5.  Arrancarlo:
+
+    ```bash
+    docker compose --env-file .env -f ftp-camaras/docker-compose.yml up -d --build
+    ```
+
+**En cada cámara:** servidor, puerto 21, FTP sin cifrar, modo pasivo, usuario `camara1` o `camara2`, su contraseña, carpeta `/1` o `/2` y una foto cada 60 segundos.
+
+| Para | Orden, detrás de `docker compose --env-file .env -f ftp-camaras/docker-compose.yml` |
+|---|---|
+| Ver qué llega | `logs -f ftp` |
+| Cambiar una contraseña, sin reiniciar | `run --rm alta 1 --cambiar` |
+| Pararlo | `down` |
+
+| Variable de `.env` | Por defecto | Uso |
+|---|---|---|
+| `FTP_IP_PUBLICA` | Obligatoria | Dirección que se anuncia a las cámaras |
+| `FTP_MAX_ENTRADA_MB` | 500 | Imágenes pendientes por cámara. **Para la prueba de 48 horas, 2048**: todavía no hay quien las archive, y al llenarse se rechazan las nuevas |
+| `FTP_MIN_LIBRE_GB` | 5 | Con menos espacio libre en el disco no acepta nada |
+| `CAMARAS_ENTRADA`, `FTP_CONFIG` | `/srv/piarapp/camaras/entrada`, `/srv/piarapp/ftp` | Carpetas del servidor |
+
 ## Backups
 
 Los backups del panel de administración (y los automáticos del scheduler) son un

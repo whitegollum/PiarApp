@@ -1,0 +1,3 @@
+# Lo que solo hace falta para probar; no se instala en producción
+-r requirements.txt
+pytest==8.2.2

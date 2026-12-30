@@ -89,6 +89,25 @@ jobs:
       - run: docker build -t piar-frontend-v2 frontend-v2
       - run: docker run --rm piar-frontend-v2 nginx -t
 
+  ftp-camaras:
+    name: FTP de las cámaras
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ftp-camaras
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: ftp-camaras/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+      - name: Probar el contenedor como se despliega
+        run: bash prueba_contenedor.sh
+
   secretos:
     name: Secretos
     runs-on: ubuntu-latest

@@ -1,0 +1,55 @@
+# Receptor de las cámaras, en un proyecto de Compose propio: desplegar PiarApp no lo para.
+# No comparte red con PiarApp y solo ve la carpeta de entrada.
+# Desde la raíz del repositorio:
+#   docker compose --env-file .env -f ftp-camaras/docker-compose.yml up -d --build
+# Preparación y alta de las cámaras: docs/DEPLOYMENT.md
+name: piarapp-ftp
+
+x-comun: &comun
+  image: piar-ftp
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 128m
+
+services:
+  ftp:
+    <<: *comun
+    build: .
+    container_name: piar_ftp
+    restart: unless-stopped
+    environment:
+      FTP_IP_PUBLICA: ${FTP_IP_PUBLICA:?Falta FTP_IP_PUBLICA en .env, la dirección IP pública del servidor}
+      FTP_MAX_ENTRADA_MB: ${FTP_MAX_ENTRADA_MB:-500}
+      FTP_MIN_LIBRE_GB: ${FTP_MIN_LIBRE_GB:-5}
+      FTP_PUERTOS_PASIVOS: 50000-50019
+    ports:
+      # Solo IPv4: por IPv6, Docker puede ocultar la dirección de la cámara, y el bloqueo de intentos la necesita
+      - "0.0.0.0:21:2121"
+      - "0.0.0.0:50000-50019:50000-50019"
+    volumes:
+      - type: bind
+        source: ${CAMARAS_ENTRADA:-/srv/piarapp/camaras/entrada}
+        target: /entrada
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${FTP_CONFIG:-/srv/piarapp/ftp}
+        target: /config
+        read_only: true
+        bind: { create_host_path: false }
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+  # Alta de cámaras: docker compose --env-file .env -f ftp-camaras/docker-compose.yml run --rm alta 1
+  alta:
+    <<: *comun
+    build: .
+    profiles: [alta]
+    network_mode: none
+    entrypoint: ["python", "nueva_camara.py"]
+    volumes:
+      - type: bind
+        source: ${FTP_CONFIG:-/srv/piarapp/ftp}
+        target: /config
+        bind: { create_host_path: false }

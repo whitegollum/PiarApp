@@ -21,6 +21,7 @@ const Documentos = lazy(() => import('./pages/Documentos'))
 const Chat = lazy(() => import('./pages/Chat'))
 const Premios = lazy(() => import('./pages/Premios'))
 const Config = lazy(() => import('./pages/Config'))
+const Webcams = lazy(() => import('./pages/Webcams'))
 const Alertas = lazy(() => import('./pages/Alertas'))
 const Autorizar = lazy(() => import('./pages/Autorizar'))
 
@@ -55,6 +56,7 @@ export default function App() {
             <Route path="ranking" element={<Ranking />} />
             <Route path="mas" element={<Mas />} />
             <Route path="miembros" element={<Socios />} />
+            <Route path="webcams" element={<Webcams />} />
             <Route path="noticias" element={<Noticias />} />
             <Route path="noticias/:id" element={<NoticiaDetalle />} />
             <Route path="productos" element={<Tienda />} />

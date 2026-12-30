@@ -94,7 +94,7 @@ Solo cambia la versión 2.
 ### Pantalla de webcams
 
 - **Dirección:** `/clubes/{id}/webcams?camara=2`. Sin parámetro, o con uno no válido, la primera.
-- **De arriba abajo:** título, selector de cámara si hay dos, vistas (**Ahora**, **Día**, **Mes**, **Año** y, si el club tiene `rtsp_url`, **En directo**), la foto o el vídeo, y su hora o su periodo. Se usan los componentes `Seg` y `Chips`.
+- **De arriba abajo:** título, selector de cámara si hay dos, vistas (**Ahora**, **Día**, **Mes**, **Año** y, si el club tiene `rtsp_url`, **En directo**), su hora o su periodo, el aviso si lo hay, y la foto o el vídeo. La hora y el aviso van antes que la foto porque, en una pantalla ancha, debajo quedarían fuera de la vista. Se usan los componentes `Seg` y `Chips`.
 - **Foto:** a todo el ancho y con su proporción real. Al tocarla se ve a tamaño completo y se puede desplazar (`VIS-9`).
 - **Vídeo:** `controls`, `muted`, `loop` y `playsInline`, para que el iPhone no pase a pantalla completa. Empieza solo, salvo que el sistema pida menos movimiento.
 - **El estilo común de `video`** obliga a 16:9. Aquí se usa la proporción del propio vídeo.
@@ -145,7 +145,7 @@ No se pide ninguna excepción.
 **Falta por probar:**
 
 - **El vídeo desde la memoria en un iPhone real.** Es la mayor duda del diseño. Se mira al terminar el paso 2, antes de integrarlo. Si fallara, habría que dar al vídeo una dirección temporal, y eso obliga a revisar `CAM-23` y a volver a aprobar.
-- **El tamaño de los vídeos con fotos reales.** Si alguno pasa de 20 MB, se baja su calidad o su tamaño en `animaciones_service.py` antes del paso 2.
+- **El tamaño de los vídeos con fotos reales.** Si alguno pasa de 20 MB, se baja su calidad o su tamaño en `animaciones_service.py` antes de integrar el paso 2.
 - **El peso real de las fotos.** Si pasa de 500 KB, se añade una versión reducida para Inicio en el paso 3.
 
 ## Orden de construcción
@@ -154,8 +154,8 @@ Cada paso es una rama y un PR, con sus pruebas:
 
 | Paso | Qué se entrega | Cubre | Estado |
 |---|---|---|---|
-| 1 | **Consulta para socios**, y vídeos sin caché | `VIS-18` a `VIS-20` | Construido en la rama `feat/webcams-consulta`, sin integrar |
-| 2 | **Pantalla de webcams**, con su entrada en el menú Club | `VIS-5` a `VIS-17`, `VIS-22` a `VIS-24` | Pendiente. Antes, medir fotos y vídeos reales |
+| 1 | **Consulta para socios**, y vídeos sin caché | `VIS-18` a `VIS-20` | Hecho, integrado en `main` ([PR 19](https://github.com/whitegollum/PiarApp/pull/19)) |
+| 2 | **Pantalla de webcams**, con su entrada en el menú Club | `VIS-5` a `VIS-17`, `VIS-22` a `VIS-24` | Construido en la rama `feat/webcams-pantalla`, sin integrar. **Antes de integrarlo**: medir las fotos y los vídeos reales, y probarlo en un iPhone y un Android |
 | 3 | **Tarjeta y botón en Inicio**, y `FUNCTIONAL_SPECS.md` | `VIS-1` a `VIS-4`, `VIS-21`, y `VIS-10` a `VIS-12`, `VIS-14` y `VIS-15` en Inicio | Pendiente |
 
 **Pruebas:**

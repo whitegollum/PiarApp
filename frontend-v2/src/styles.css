@@ -205,6 +205,11 @@ html{transition:background .2s}
 .gira{animation:gira 1s linear infinite}@keyframes gira{to{transform:rotate(1turn)}}
 .hueso{background:var(--raise);border-radius:20px;height:92px;animation:pulso 1.4s ease-in-out infinite alternate}@keyframes pulso{to{opacity:.45}}
 video{width:100%;border-radius:20px;background:#000;display:block;aspect-ratio:16/9}
+video.entero{aspect-ratio:auto;max-height:80vh}
+.webcam{border-radius:20px;background:#000;overflow:auto;overscroll-behavior:contain;max-width:100%}
+.webcam button{display:block;width:100%;cursor:zoom-in}
+.webcam img{display:block;width:100%;height:auto}
+.pie{margin:0 0 10px}
 .burb{max-width:86%;background:var(--raise);border-radius:20px 20px 20px 6px;padding:11px 15px;justify-self:start;overflow-wrap:anywhere}
 .burb.yo{justify-self:end;background:var(--acc);border-radius:20px 20px 6px 20px}
 .envia{display:flex;gap:8px;position:sticky;bottom:calc(92px + env(safe-area-inset-bottom));margin-top:16px}

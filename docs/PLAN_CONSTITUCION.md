@@ -1,6 +1,6 @@
 # Plan para que PiarApp cumpla la constitución
 
-> **Fecha:** 2026-12-29 · **Estado:** aprobado el 2026-12-29, fase 1 sin empezar · **Base:** los avisos «⚠ Corrige a PiarApp» de [CONSTITUTION.md](../CONSTITUTION.md), medidos en el código.
+> **Fecha:** 2026-12-29, revisado el 2026-12-30 sobre `main` (`2caae2a`) · **Estado:** aprobado el 2026-12-29. Fases 1 y 2 hechas, salvo los restos de 2.3 · **Base:** los avisos «⚠ Corrige a PiarApp» de [CONSTITUTION.md](../CONSTITUTION.md), medidos en el código.
 
 ## Cómo se trabaja
 
@@ -11,54 +11,43 @@
 
 ## Resumen
 
-| Fase | Qué consigue | Tamaño | Migración |
-|---|---|---|---|
-| 0. Asegurar lo hecho | Los arreglos ya terminados llegan a producción | S | No |
-| 1. Cerrar accesos | Nadie desactivado conserva permisos; correos y errores seguros | M | No |
-| 2. Red de seguridad | Cada cambio se prueba solo, también en PostgreSQL | M | No |
-| 3. Cuentas y secretos | Contraseñas, tokens y arranque protegidos | L | Sí |
-| 4. Datos y contrato | Aforos fiables, listados con límite, esquema en un solo sitio | L | Sí |
-| 5. Orden interno | Reglas en servicios y rutas pequeñas | L | No |
-| 6. Frontal clásico | Un único cliente de API y sin dependencias sobrantes | M | No |
-
-La fase 1 va antes que la 2 porque corrige accesos indebidos que existen hoy.
+| Fase | Qué consigue | Tamaño | Migración | Estado |
+|---|---|---|---|---|
+| 0. Asegurar lo hecho | Los arreglos ya terminados llegan a producción | S | No | Integrada. Despliegue sin confirmar |
+| 1. Cerrar accesos | Nadie desactivado conserva permisos; correos y errores seguros | M | No | Hecha, con restos en 2.3 |
+| 2. Red de seguridad | Cada cambio se prueba solo, también en PostgreSQL | M | No | Hecha, salvo 2.3 |
+| 3. Cuentas y secretos | Contraseñas, tokens y arranque protegidos | L | Sí | Pendiente |
+| 4. Datos y contrato | Aforos fiables, listados con límite, esquema en un solo sitio | L | Sí | Pendiente |
+| 5. Orden interno | Reglas en servicios y rutas pequeñas | L | No | Pendiente |
+| 6. Frontal clásico | Un único cliente de API y sin dependencias sobrantes | M | No | Pendiente |
 
 ---
 
 ## Fase 0. Asegurar lo hecho
 
-- **0.1** Integrar lo que está sin commit: aislamiento entre clubes, documentos, socios, subidas, migración inicial y pruebas.
-- **0.2** Desplegar con una copia previa. Revisar en `uploads/images` si hay archivos que no sean imágenes.
+- **0.1** Hecho ([PR 4](https://github.com/whitegollum/PiarApp/pull/4)): aislamiento entre clubes, documentos, socios, subidas, migración inicial y pruebas.
+- **0.2** **Sin confirmar.** Desplegar con una copia previa. Revisar en `uploads/images` si hay archivos que no sean imágenes.
 - **0.3** Hecho: la sesión de OpenAI publicada está revocada y el servidor OpenClaw ya no existe.
 
 ## Fase 1. Cerrar accesos
 
-**1.1 Permisos en un solo módulo** · `ORG-5`, `ORG-6`, `ORG-7` · M
-- Crear `app/dependencies.py` con `usuario_actual`, `requiere_miembro`, `requiere_admin` y `requiere_superadmin`, y usarlo en todas las rutas.
-- Hoy 38 consultas de pertenencia repartidas por las rutas no miran si la persona sigue activa (algunas con razón, como las que buscan a quien se va a reactivar: se revisan una a una). Un administrador desactivado todavía puede, por ejemplo, **ver el código de acceso a las instalaciones** en su historial, cambiarlo y dar permisos a otros.
-- Dejar dos roles, `administrador` y `socio`. La API admite diez, y un `propietario` tiene permisos en unas pantallas y en otras no. Los frontales y las invitaciones usan también `miembro`, que pasaría a `socio`.
-- *Antes:* consultar en producción qué roles existen. Si hay otros, se convierten con una migración pequeña.
-- *Hecho cuando:* una prueba recorre todas las rutas de club con un usuario ajeno, uno desactivado y un administrador desactivado, y ninguna le deja pasar.
-
-**1.2 Correos** · `OPC-4`, parte de `CFG-6` · S
-- Escapar nombres y textos en el HTML.
-- Registrar los fallos de envío y devolverlos a quien llama. Hoy se tragan, y el correo de prueba **dice «enviado» aunque falle**.
-- Cambiar los siete `print` por `logging`, sin direcciones de correo.
-
-**1.3 Errores y orígenes** · `API-8`, `SEG-15` · S
-- Los errores 500 devuelven un texto genérico; el detalle va al registro.
-- Sacar las cuatro direcciones `192.168…` de `config.py`. Añadir las cabeceras de seguridad al nginx del frontal clásico.
+- **1.1 Permisos en un solo módulo** · `ORG-5`, `ORG-6`, `ORG-7` · Hecho ([PR 5](https://github.com/whitegollum/PiarApp/pull/5)), con dos restos en 2.3. Una migración convierte los roles antiguos, y una prueba recorre todas las rutas de club con un usuario ajeno, uno desactivado y un administrador desactivado.
+- **1.2 Correos** · `OPC-4`, parte de `CFG-6` · Hecho ([PR 6](https://github.com/whitegollum/PiarApp/pull/6) y [PR 7](https://github.com/whitegollum/PiarApp/pull/7)), con un resto en 2.3.
+- **1.3 Errores y orígenes** · `API-8`, `SEG-15` · Hecho ([PR 8](https://github.com/whitegollum/PiarApp/pull/8)).
 
 ## Fase 2. Red de seguridad
 
-**2.1 Integración continua** · `CAL-7`, `TEC-5`, `TEC-3`, `SEG-2` · M
-- GitHub Actions en cada PR: pruebas de la API, compilación y pruebas de los dos frontales, y escáner de secretos.
-- Fijar Python y Node en el repositorio, iguales en Docker y CI. Hoy hay Node 20 y Node 22 según el frontal.
-- Separar `requirements-dev.txt`.
+- **2.1 Integración continua** · `TEC-3`, `TEC-5`, `SEG-2`, parte de `CAL-7` · Hecho ([PR 10](https://github.com/whitegollum/PiarApp/pull/10)).
+- **2.2 Pruebas sobre la base real** · `DAT-5`, parte de `CAL-2` · Hecho ([PR 10](https://github.com/whitegollum/PiarApp/pull/10)). Toda la batería pasa en PostgreSQL y en SQLite, con las tablas creadas por las migraciones.
 
-**2.2 Pruebas sobre la base real** · `CAL-2`, `DAT-5` · M
-- En CI, aplicar las migraciones desde cero en PostgreSQL y pasar ahí toda la batería. La migración inicial **aún no se ha probado en un PostgreSQL real**.
-- `conftest.py` prepara la base con migraciones, y los ayudantes repetidos pasan a `tests/ayudas.py`.
+**2.3 Lo que quedó de las fases 1 y 2** · `CFG-6`, `ORG-5`, `ORG-7`, `CAL-2`, `CAL-7` · S
+- Al crear una noticia, el registro guarda el correo de quien la escribe y el texto completo (`routes/noticias.py`). Dejar solo los identificadores.
+- `routes/documentacion.py` comprueba por su cuenta si quien pide administra un club del titular. Llevarlo a `dependencies.py`.
+- El estado de la pertenencia es texto libre. Declararlo una sola vez, como los roles.
+- Llevar a `tests/ayudas.py` el registro y el acceso, que se repiten en varios archivos de pruebas.
+- Añadir formato y *lint* a la integración continua, y decidir si se comprueban los tipos de Python.
+
+---
 
 ## Fase 3. Cuentas y secretos
 
@@ -95,8 +84,8 @@ La fase 1 va antes que la 2 porque corrige accesos indebidos que existen hoy.
 - Añadir unicidad en pertenencia a club y en participación en tareas. *Antes:* buscar duplicados en producción.
 
 **4.2 Un único camino para el esquema** · `DAT-1`, `DAT-7`, `TRA-7` · M
-- Quitar los `ALTER TABLE` de rutas y servicios, `backend/migrations/` y los scripts de parcheo. Solo actúan con SQLite.
-- Importar los modelos en un solo sitio. Mover o borrar los ocho scripts sueltos de `backend/`.
+- Quitar los `ALTER TABLE` de `routes/admin.py`, `backend/migrations/` y los scripts de parcheo. Solo actúan con SQLite.
+- Importar los modelos en un solo sitio. Mover o borrar los siete scripts sueltos de `backend/` (`run.py` se queda).
 - *Antes:* confirmar que ninguna base antigua depende de ellos.
 
 **4.3 Salud** · `API-12`, `DES-3` · S
@@ -119,9 +108,9 @@ La fase 1 va antes que la 2 porque corrige accesos indebidos que existen hoy.
 Sin cambios visibles. Un PR por módulo, en este orden: productos, noticias, eventos, clubes, administración.
 
 **5.1 Reglas en servicios** · `ARQ-2`, `ARQ-3`, `ARQ-6` · L
-- Sacar las consultas de las rutas: `admin.py` tiene 39, `clubes.py` 31, `eventos.py` 20, `noticias.py` 17 y `productos.py` 12.
-- Excepciones de dominio traducidas a HTTP en un solo sitio, empezando por tareas.
-- Partir `admin.py` (1.118 líneas) y `clubes.py` (966) por áreas.
+- Sacar las consultas de las rutas: `admin.py` tiene 44, `clubes.py` 19, `eventos.py` 14, `noticias.py` 9 y `productos.py` 6.
+- Excepciones de dominio traducidas a HTTP en un solo sitio. Ya existe `ReglaIncumplida`, que usa el acceso a Robots; falta llevarla a tareas.
+- Partir `admin.py` (971 líneas) y `clubes.py` (799) por áreas.
 
 **5.2 Al tocar cada módulo** · `ARQ-7`, `API-5`, `DAT-9` · M
 - Pasar a `def` los endpoints que solo usan la base de datos.
@@ -134,7 +123,7 @@ Sin cambios visibles. Un PR por módulo, en este orden: productos, noticias, eve
 
 Se mantiene (decisión 3), así que se arregla en lugar de retirarlo.
 
-- **6.1** Quitar Redux, Dexie, Axios y Tailwind, que no se usan, y pasar su Dockerfile a `npm ci`.
+- **6.1** Quitar Redux, Dexie, Axios y Tailwind, que no se usan.
 - **6.2** Llevar todas las llamadas a la API a `services/api.ts`: archivos, descargas, alertas, documentos, invitados y copias. Así todas renuevan la sesión caducada y muestran los errores igual.
 - **6.3** Los cambios de contrato de la fase 4 se hacen y se prueban siempre en los dos frontales.
 
@@ -149,7 +138,7 @@ No se arreglan: el riesgo o el esfuerzo superan el beneficio. Sí obligan al pro
 | `SEG-12` | Los miembros de un club ven los emails de los demás | Decidido el 2026-12-29 | Si cambia el criterio |
 | `TRA-3` | La columna `contraseña_hash` | Renombrarla afecta a producción y a las copias, y no aporta nada al usuario | Con la próxima migración grande de usuarios |
 | `DAT-10` | `created_at` y `fecha_creacion` conviven | Lo mismo; las tablas nuevas usan `fecha_creacion` | Igual |
-| `DAT-9`, en parte | Las columnas de fecha existentes siguen sin zona | Son 65 de 68; convertirlas exige saber qué hora guarda cada una | Al cerrar la fase 5 |
+| `DAT-9`, en parte | Las columnas de fecha existentes siguen sin zona | Son 65 de 72; convertirlas exige saber qué hora guarda cada una | Al cerrar la fase 5 |
 | `SEG-6` | Sesión en `localStorage`, sin revocación | Cambia el acceso de los dos frontales; es más fácil cuando el clásico tenga un único cliente | Al cerrar la fase 6 |
 
 ## Decisiones tomadas (2026-12-29)

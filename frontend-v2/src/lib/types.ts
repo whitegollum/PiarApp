@@ -42,6 +42,11 @@ export interface PuestoRanking { usuario_id: number; nombre: string; puntos_tota
 export interface Premio { id: number; nombre: string; descripcion?: string | null; posicion: number; nombre_usuario?: string | null; confirmado: boolean }
 export interface Periodo { id: number; nombre: string; fecha_inicio: string; fecha_fin: string; tipo: string; estado: string; premios: Premio[] }
 export interface Reciente { tipo: 'noticia' | 'evento' | 'producto'; id: number; titulo: string; fecha: string }
+export interface CamaraRecogida {
+  numero: number; nombre: string; tiene_url: boolean; servidor: string | null; recogida_activa: boolean
+  recogida_intento_en: string | null; recogida_error: string | null
+}
+export interface PruebaRecogida { valida: boolean; bytes: number | null; motivo: string | null }
 export interface Codigo { codigo: string; descripcion?: string | null; fecha_creacion: string }
 export interface Documentacion {
   rc_numero?: string | null; rc_fecha_vencimiento?: string | null; rc_tiene_archivo: boolean

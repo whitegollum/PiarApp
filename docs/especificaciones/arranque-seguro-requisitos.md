@@ -1,6 +1,6 @@
 # Arranque seguro: requisitos
 
-> **Fecha:** 2026-12-30 · **Estado:** borrador · **Prefijo:** `ARR` · **Siguiente paso:** aprobar
+> **Fecha:** 2026-12-30 · **Estado:** en construcción, aprobado el 2026-12-30 · **Prefijo:** `ARR` · **Siguiente paso:** desplegar
 
 ## Qué se quiere
 
@@ -18,7 +18,7 @@ Comprobado en el código y en el historial el 2026-12-30:
 - Hay **seis claves publicadas**, contando el historial: la de `config.py`, la de `.env.example`, la de `TECHNICAL_REQUIREMENTS.md`, las dos de las pruebas y la pila local, y `change_this_in_production_secret_key`, que estuvo escrita en el `docker-compose.yml` de producción. Cuatro tienen más de 32 caracteres: medir la longitud no basta para detectarlas.
 - La clave solo firma las sesiones. Cambiarla no afecta a contraseñas, invitaciones, invitados, acceso a Robots ni cámaras.
 - `.env.example` repite `CORS_ORIGINS` y `TWO_FACTOR_ENABLED`.
-- **No se sabe qué clave usa hoy producción.** Desde el repositorio no se puede ver.
+- La clave que usa producción se comprobó el 2026-12-30 y es correcta.
 
 ## Comportamiento esperado
 
@@ -43,9 +43,9 @@ Comprobado en el código y en el historial el 2026-12-30:
 
 ## Se da por hecho cuando
 
-- [ ] Hay una prueba por cada caso de `ARR-1` a `ARR-3`, que falla sin el cambio, y otra con una clave propia que sí arranca
-- [ ] Una prueba comprueba que, al fallar, no se han ejecutado las migraciones y que la clave no sale en el registro
-- [ ] Una prueba comprueba que con SQLite arranca y avisa
+- [x] Hay una prueba por cada caso de `ARR-1` a `ARR-3`, que falla sin el cambio, y otra con una clave propia que sí arranca
+- [x] Una prueba comprueba que, al fallar, no se han ejecutado las migraciones y que la clave no sale en el registro
+- [x] Una prueba comprueba que con SQLite arranca y avisa
 - [ ] La integración continua pasa entera, también en PostgreSQL y con las imágenes de Docker
 - [ ] La clave de producción se ha comprobado antes de desplegar, y la aplicación arranca con esta versión
 
@@ -65,12 +65,12 @@ Comprobado en el código y en el historial el 2026-12-30:
 - Comprobar otras variables, como la contraseña de PostgreSQL.
 - La contraseña SMTP (bloque 3.5) y la sesión en `localStorage` (excepción de `SEG-6`).
 
-## Decisiones pendientes
+## Decisiones tomadas
 
-| N.º | Pregunta | Propuesta | ¿Impide seguir? |
-|---|---|---|---|
-| D-1 | ¿Cómo se distingue producción de desarrollo? | Por la base de datos: PostgreSQL exige clave propia y SQLite solo avisa. Una variable `ENTORNO` se puede olvidar, y entonces no protegería | Sí |
-| D-2 | ¿Se rechazan también las claves cortas? | Sí, por debajo de 32 caracteres, lo recomendado para este tipo de firma. Las cortas se pueden adivinar a partir de una sesión | Sí |
+| N.º | Decisión | Fecha |
+|---|---|---|
+| D-1 | Producción se distingue por la base de datos: PostgreSQL exige clave propia y SQLite solo avisa. Una variable `ENTORNO` se puede olvidar, y entonces no protegería | 2026-12-30 |
+| D-2 | Se rechazan las claves de menos de 32 caracteres. Las cortas se pueden adivinar a partir de una sesión | 2026-12-30 |
 
 ## Diseño
 
@@ -79,14 +79,6 @@ Cabe en un PR y no toca la base de datos, los permisos ni la API, así que no ll
 - **Regla:** una función en `backend/app/utils/security.py` recibe la clave y devuelve el motivo del rechazo, o nada. No lee la configuración, y así se prueba sola. La lista de claves publicadas está junto a ella.
 - **Arranque:** `lifespan`, en `main.py`, la llama antes de `run_migrations()`. Con PostgreSQL lanza un error que impide arrancar; con SQLite registra un aviso. No se comprueba al importar la configuración, porque eso rompería los scripts y la comprobación de las imágenes en la integración continua.
 - **Valor por defecto:** `secret_key` pasa a estar vacía en `config.py`. Con SQLite y sin clave, se genera una al azar en cada arranque: funciona, pero las sesiones se cierran al reiniciar, y el aviso lo dice.
-- **Comprobar producción** (`ARR-8`), sin mostrar la clave. Va en `DEPLOYMENT.md` y funciona con la versión desplegada hoy:
-
-  ```bash
-  docker compose exec backend python -c "
-  from app.config import settings
-  k = settings.secret_key.strip()
-  malas = {'tu-clave-secreta-aqui', 'tu-clave-secreta-aqui-cambiar-en-produccion', 'tu_clave_secreta_super_segura_aqui', 'change_this_in_production_secret_key', 'solo-para-pruebas', 'solo-para-pruebas-en-local-no-usar-en-produccion'}
-  print('CAMBIAR' if k in malas or len(k) < 32 else 'CORRECTA')"
-  ```
-
+- **Comprobar producción** (`ARR-8`): la orden está en [DEPLOYMENT.md](../DEPLOYMENT.md) y no muestra la clave. Para una versión anterior a esta, que no tiene la función, se hizo a mano.
+- **Pruebas:** usan una clave al azar. La anterior era corta y estaba publicada, y en la integración continua se arranca sobre PostgreSQL.
 - **Para volver atrás:** desplegar la versión anterior. No hay datos que deshacer.

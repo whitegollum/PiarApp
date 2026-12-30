@@ -1,4 +1,6 @@
 """Utilidades de criptografía y seguridad"""
+import logging
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
 from jose import JWTError, jwt
@@ -7,6 +9,50 @@ from app.config import settings
 
 # Configurar contexto de hashing
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+# Claves de sesión que han estado escritas en el repositorio, que es público. No quites ninguna:
+# siguen en el historial
+CLAVES_PUBLICADAS = frozenset({
+    "tu-clave-secreta-aqui",
+    "tu-clave-secreta-aqui-cambiar-en-produccion",
+    "tu_clave_secreta_super_segura_aqui",
+    "change_this_in_production_secret_key",
+    "solo-para-pruebas",
+    "solo-para-pruebas-en-local-no-usar-en-produccion",
+})
+LONGITUD_MINIMA_CLAVE = 32
+
+logger = logging.getLogger(__name__)
+
+
+def problema_de_clave(clave: str) -> Optional[str]:
+    """Por qué no sirve una clave de sesión, o None si sirve. Nunca incluye la clave."""
+    clave = clave.strip()
+    if not clave:
+        return "está vacía"
+    if clave in CLAVES_PUBLICADAS:
+        return "es una de las que están publicadas en el repositorio"
+    if len(clave) < LONGITUD_MINIMA_CLAVE:
+        return f"tiene menos de {LONGITUD_MINIMA_CLAVE} caracteres"
+    return None
+
+
+def comprobar_clave_de_sesion() -> None:
+    """Impide arrancar con una clave insegura. Con SQLite, que es desarrollo, solo avisa."""
+    problema = problema_de_clave(settings.secret_key)
+    if not problema:
+        return
+
+    mensaje = (
+        f"SECRET_KEY {problema}: cualquiera podría entrar como otra persona. Genera una con: "
+        'python -c "import secrets; print(secrets.token_urlsafe(32))"'
+    )
+    if not settings.database_url.startswith("sqlite"):
+        raise RuntimeError(mensaje)
+    if not settings.secret_key.strip():
+        settings.secret_key = secrets.token_urlsafe(LONGITUD_MINIMA_CLAVE)
+        mensaje += ". Mientras tanto se usa una al azar, y las sesiones se cerrarán al reiniciar"
+    logger.warning(mensaje)
 
 
 class AuthUtils:
@@ -89,5 +135,4 @@ class AuthUtils:
 
 def generate_invitation_token() -> str:
     """Genera un token seguro para invitaciones"""
-    import secrets
     return secrets.token_urlsafe(32)

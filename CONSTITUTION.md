@@ -1,6 +1,6 @@
 # Constitución del proyecto
 
-> **Versión:** 1.1.3 · **Fecha:** 2026-12-30 · **Origen:** arquitectura de PiarApp (commit `b8180d3` y correcciones de seguridad posteriores)
+> **Versión:** 1.1.4 · **Fecha:** 2026-12-30 · **Origen:** arquitectura de PiarApp (commit `b8180d3` y correcciones de seguridad posteriores)
 
 Este documento fija las reglas de arquitectura de un proyecto nuevo a partir de lo aprendido en PiarApp. Se copia a la raíz del repositorio nuevo y manda sobre cualquier otra guía, plan o costumbre. Está escrito para personas y para agentes de código, y no hace falta tener PiarApp delante para aplicarlo.
 
@@ -182,7 +182,7 @@ routes ──► services ──► models ──► database
 
 - **SEG-1.** Ningún secreto entra en el repositorio, tampoco los que la aplicación genera al funcionar, como tokens OAuth o cachés de sesión. Tampoco contraseñas ni direcciones internas en scripts de diagnóstico. El directorio de datos de ejecución va entero en `.gitignore` y `.dockerignore`; las plantillas que sí se versionan viven en otra carpeta. ⚠ Corrige a PiarApp, que publicó tokens y una contraseña, y mezcla plantillas y datos en `backend/data/agent/`.
 - **SEG-2.** Un escáner de secretos DEBE ejecutarse en CI y DEBERÍA hacerlo antes de cada commit. Un secreto publicado se revoca: borrarlo del historial no basta.
-- **SEG-3.** La aplicación NO DEBE arrancar en producción con `SECRET_KEY` vacía o de ejemplo. ⚠ Corrige a PiarApp, que trae un valor por defecto.
+- **SEG-3.** La aplicación NO DEBE arrancar en producción con `SECRET_KEY` vacía o de ejemplo.
 - **SEG-4.** Token de acceso corto (15 minutos) y de refresco más largo (7 días), con un campo de tipo que se comprueba en ambos sentidos.
 - **SEG-5.** Cada petición autenticada y cada refresco DEBEN comprobar que el usuario existe y sigue activo.
 - **SEG-6.** Los tokens de refresco DEBERÍAN rotar y poder revocarse al cerrar sesión o cambiar la contraseña, y viajar en una cookie `HttpOnly`, `Secure` y `SameSite`. PiarApp usa `localStorage` y no revoca; mantenerlo exige una excepción registrada.
@@ -202,7 +202,7 @@ routes ──► services ──► models ──► database
 ## 8. Configuración y registro
 
 - **CFG-1.** Solo `config.py` lee el entorno, mediante una clase `Settings`. El resto importa `settings`.
-- **CFG-2.** Toda variable aparece en `.env.example` una sola vez, con comentario y sin valor real. ⚠ Corrige a PiarApp, que repite dos.
+- **CFG-2.** Toda variable aparece en `.env.example` una sola vez, con comentario y sin valor real. ⚠ Corrige a PiarApp, donde faltan cinco, como `OPENAI_API_KEY`.
 - **CFG-3.** Lo que cambia un administrador sin redesplegar (SMTP, copias, textos) va en una tabla de configuración. El orden es fijo: base de datos, después entorno, después valor por defecto.
 - **CFG-4.** Las integraciones son opcionales: sin credenciales, la aplicación arranca y esa función se muestra como no disponible.
 - **CFG-5.** Lo que Vite incrusta (`VITE_*`) es público. Ahí no va ningún secreto.

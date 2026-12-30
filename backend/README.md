@@ -13,6 +13,7 @@ Backend de la aplicacion de gestion de clubes de aeromodelismo usando FastAPI.
    ```bash
    cp .env.example .env
    ```
+   Para no tener que entrar otra vez en cada reinicio, pon en `SECRET_KEY` una clave propia. El archivo dice cómo generarla.
 
 2. **Instalar dependencias:**
    ```bash

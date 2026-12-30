@@ -11,6 +11,7 @@ import mimetypes
 
 from app.config import settings
 from app.utils.errores import ReglaIncumplida
+from app.utils.security import comprobar_clave_de_sesion
 
 # Configure logging
 logging.basicConfig(
@@ -29,8 +30,9 @@ from app.agent import models as agent_models  # noqa: F401
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Gestionar ciclo de vida de la aplicación"""
-    # Startup: aplicar migraciones de esquema (Alembic) e iniciar scheduler
+    # Startup: comprobar la clave, aplicar migraciones de esquema (Alembic) e iniciar scheduler
     logger.info("🚀 Iniciando aplicación...")
+    comprobar_clave_de_sesion()
 
     # Si fallan, la aplicación no arranca: con el esquema a medias fallaría más tarde y peor
     from app.database.migrations import run_migrations

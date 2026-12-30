@@ -16,7 +16,7 @@
 | 0. Asegurar lo hecho | Los arreglos ya terminados llegan a producción | S | No | Hecha |
 | 1. Cerrar accesos | Nadie desactivado conserva permisos; correos y errores seguros | M | No | Hecha, con restos en 2.3 |
 | 2. Red de seguridad | Cada cambio se prueba solo, también en PostgreSQL | M | No | Hecha, salvo 2.3 |
-| 3. Cuentas y secretos | Contraseñas, tokens y arranque protegidos | L | Sí | Pendiente |
+| 3. Cuentas y secretos | Contraseñas, tokens y arranque protegidos | L | Sí | Empezada: 3.1 hecho |
 | 4. Datos y contrato | Aforos fiables, listados con límite, esquema en un solo sitio | L | Sí | Pendiente |
 | 5. Orden interno | Reglas en servicios y rutas pequeñas | L | No | Pendiente |
 | 6. Frontal clásico | Un único cliente de API y sin dependencias sobrantes | M | No | Pendiente |
@@ -52,9 +52,8 @@
 
 ## Fase 3. Cuentas y secretos
 
-**3.1 Arranque seguro** · `SEG-3`, `CFG-2` · S · [Requisitos](especificaciones/arranque-seguro-requisitos.md), pendientes de aprobar
-- En producción, no arrancar con `SECRET_KEY` vacía o de ejemplo. Limpiar las variables repetidas de `.env.example`.
-- *Riesgo:* si producción usa hoy la clave de ejemplo, no arrancará. Cambiarla cierra todas las sesiones una vez.
+**3.1 Arranque seguro** · `SEG-3`, `CFG-2` · S · Hecho ([requisitos](especificaciones/arranque-seguro-requisitos.md)), salvo un resto de `CFG-2`
+- Pendiente: añadir a `.env.example` las cinco variables que le faltan (`AGENT_DATA_DIR`, `ALIEXPRESS_BANNER_URL`, `ALIEXPRESS_REDIRECT_ENABLED`, `OPENAI_API_KEY` y `PASSWORD_RESET_TOKEN_EXPIRE_MINUTES`).
 
 **3.2 Restablecer contraseña** · `SEG-7` · S · Migración
 - Guardar solo el *hash* del enlace. Los enlaces pendientes, que duran una hora, dejan de valer.

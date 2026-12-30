@@ -1,5 +1,6 @@
 """Preparación común: cada prueba empieza con una base de datos temporal y vacía."""
 import os
+import secrets
 import shutil
 import tempfile
 
@@ -16,7 +17,7 @@ os.environ.update({
     "UPLOAD_FOLDER": f"{_TEMPORAL}/uploads",
     "BACKUP_FOLDER": f"{_TEMPORAL}/backups",
     "AGENT_DATA_DIR": f"{_TEMPORAL}/agent",
-    "SECRET_KEY": "solo-para-pruebas",
+    "SECRET_KEY": secrets.token_urlsafe(32),
     "SMTP_SERVER": "",
     "CAMARAS_DIR": "",
     "CAMARAS_CLAVE_CIFRADO": "",

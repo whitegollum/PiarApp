@@ -1,6 +1,6 @@
 # Origen de cada webcam: requisitos
 
-> **Fecha:** 2026-12-30 · **Estado:** aprobado el 2026-12-30, y ampliado ese día con la ayuda del FTP (`ORI-17`, `ORI-18`), a petición de la persona responsable · **Prefijo:** `ORI` · **Siguiente paso:** aprobar el [diseño técnico](webcams-origen-diseno-tecnico.md)
+> **Fecha:** 2026-12-30 · **Estado:** aprobado el 2026-12-30, y ampliado ese día con la ayuda del FTP (`ORI-17`, `ORI-18`), a petición de la persona responsable · **Prefijo:** `ORI` · **Siguiente paso:** construir según el [diseño técnico](webcams-origen-diseno-tecnico.md)
 
 Completa [webcams-requisitos.md](webcams-requisitos.md). Sigue habiendo **dos cámaras como máximo**.
 

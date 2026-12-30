@@ -26,6 +26,8 @@ def main(argumentos: list[str] | None = None) -> None:
     alta.add_argument("numero", type=int, choices=camaras_service.NUMEROS)
     alta.add_argument("--club", required=True, help="nombre corto (slug) del club")
     alta.add_argument("--nombre", required=True)
+    alta.add_argument("--origen", choices=("ftp", "desactivada"), default="ftp",
+                      help="de dónde salen sus fotos. HTTP se elige en PiarApp, con su dirección")
     alta.add_argument("--conservar-imagenes", action="store_true", help="si ya hay archivadas, son de este club")
     ordenes.add_parser("lista", help="cámaras y su última imagen")
     ordenes.add_parser("simular-limpieza", help="qué borraría la limpieza si se hiciera ahora. No borra nada")
@@ -34,12 +36,11 @@ def main(argumentos: list[str] | None = None) -> None:
     with SessionLocal() as db:
         try:
             if a.orden == "alta":
-                camara = camaras_service.dar_de_alta(db, a.numero, a.club, a.nombre, a.conservar_imagenes)
+                camara = camaras_service.dar_de_alta(db, a.numero, a.club, a.nombre, a.conservar_imagenes, a.origen)
                 print(f"Cámara {camara.numero}, «{camara.nombre}», dada de alta")
             elif a.orden == "lista":
                 for c in db.query(Camara).order_by(Camara.numero):
-                    estado = "activa" if c.activa else "desactivada"
-                    print(f"{c.numero}  {c.nombre}  {estado}  última imagen (UTC): {c.ultima_imagen_en or 'ninguna'}")
+                    print(f"{c.numero}  {c.nombre}  {c.origen}  última imagen (UTC): {c.ultima_imagen_en or 'ninguna'}")
             else:
                 for r in camaras_service.limpiar(db, simular=True):
                     print(f"\nCámara {r.numero}: borraría {r.borradas} de {r.total} imágenes, {r.bytes / 1e9:.2f} GB")

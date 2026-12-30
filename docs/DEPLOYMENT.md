@@ -209,9 +209,25 @@ PiarApp recoge cada 20 segundos lo que deja el servidor FTP, comprueba que es un
 
 > **El límite de espacio borra de verdad, también en simulación.** Al llegar a `CAMARAS_MAX_GB` elimina las imágenes más antiguas, salvo las de las últimas 24 horas. Con dos cámaras se acumulan unos 0,9 GB al día: hay unos 10 días para revisar la simulación.
 
+### Origen de cada cámara
+
+Cada cámara tiene un solo origen, que se ve con `docker compose exec backend python scripts/camaras.py lista`:
+
+| Origen | Qué se archiva |
+|---|---|
+| `ftp` | Lo que envía la cámara. Es el que tiene al darla de alta |
+| `http` | Lo que PiarApp recoge de su dirección. Se elige activando la recogida |
+| `desactivada` | Nada, y los socios no la ven. Sus fotos anteriores se conservan |
+
+**Lo que llega por la otra vía se borra.** Lo que envía por FTP una cámara sin dar de alta se queda esperando.
+
+> **Al actualizar a esta versión:** una cámara que envía por FTP y tiene además la recogida activa queda en `http`, y se deja de guardar lo que envía. Si no es lo que quieres, para antes la recogida en Configuración → Campo.
+
+Para volver a una versión anterior, antes hay que deshacer el cambio en la base de datos: `docker compose exec backend alembic downgrade 7e4b2c9a6d13`.
+
 ### Recogida por URL
 
-Para una cámara que no puede enviar por FTP: PiarApp le pide una foto cada minuto. Es opcional.
+Para una cámara que no puede enviar por FTP: el contenedor del backend le pide una foto cada minuto. Es opcional.
 
 1.  Generar la clave con la que se cifran las direcciones, que suelen llevar la contraseña de la cámara:
 
@@ -220,7 +236,7 @@ Para una cámara que no puede enviar por FTP: PiarApp le pide una foto cada minu
     ```
 
 2.  Añadirla al `.env` y ejecutar `docker compose up -d backend`.
-3.  Desplegar la versión 2 del frontal. En **Configuración → Campo → Recogida de imágenes**, escribir la dirección de la foto, **Probar**, **Guardar** y activar la recogida.
+3.  Desplegar la versión 2 del frontal. En **Configuración → Campo → Recogida de imágenes**, escribir la dirección de la foto, **Probar**, **Guardar** y activar la recogida. Desde ese momento no se guarda lo que esa cámara envíe por FTP.
 
 | Variable de `.env` | Por defecto | Uso |
 |---|---|---|

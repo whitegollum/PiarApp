@@ -1,6 +1,6 @@
 # Origen de cada webcam: diseño técnico
 
-> **Fecha:** 2026-12-30 · **Estado:** borrador · **Requisitos:** [webcams-origen-requisitos.md](webcams-origen-requisitos.md) (`ORI-1` a `ORI-18`)
+> **Fecha:** 2026-12-30 · **Estado:** aprobado el 2026-12-30 · **Requisitos:** [webcams-origen-requisitos.md](webcams-origen-requisitos.md) (`ORI-1` a `ORI-18`)
 
 ## Resumen
 
@@ -20,7 +20,7 @@
 | Configuración | `backend/app/services/camaras_config_service.py` (nuevo) | Listar, asignar y editar. Recibe `dar_de_alta` y `configurar`, que hoy están en otros servicios |
 | Copias | `backend/app/services/data_transfer.py` | Traduce las copias antiguas al restaurarlas |
 | API | `backend/app/routes/camaras.py`, `schemas/camara.py` | Rutas de abajo |
-| Órdenes del VPS | `backend/scripts/camaras.py` | `alta` acepta `--origen` (por defecto, `ftp`), y `lista` lo enseña |
+| Órdenes del VPS | `backend/scripts/camaras.py` | `alta` acepta `--origen`, `ftp` (por defecto) o `desactivada`, y `lista` lo enseña. HTTP se elige en PiarApp, porque necesita la dirección |
 | Pantalla | `frontend-v2/src/components/CamarasClub.tsx` (sustituye a `Recogida.tsx`) | Selector, dirección HTTP, datos del FTP y asignación |
 | Ayuda del FTP | `frontend-v2/src/components/AyudaFtp.tsx` (nuevo) | Datos para la cámara y comandos del servidor |
 | Reglas de la pantalla | `frontend-v2/src/lib/camaras.ts` (nuevo) y sus pruebas | Textos de estado y de confirmación, y comandos de cada cámara |
@@ -37,7 +37,7 @@
 
 Dos restricciones en la propia tabla: solo esos tres valores, y `http` exige una dirección guardada (`ORI-1`, `ORI-4`).
 
-**Migración** (`ORI-15`): `desactivada` si `activa` era falso; `http` si la recogida estaba activa y había dirección; `ftp` en el resto. La vuelta atrás recupera los dos campos sin perder nada.
+**Migración** (`ORI-15`): `desactivada` si `activa` era falso; `http` si la recogida estaba activa y había dirección; `ftp` en el resto. La vuelta atrás recupera los dos campos. Solo se pierde si una cámara **desactivada** tenía además la recogida activa: vuelve parada.
 
 **Copias de seguridad.** Una copia anterior no trae `origen`. Sin hacer nada, al restaurarla todas las cámaras quedarían en `ftp`, y **una desactivada volvería a verse**. `data_transfer.py` calculará el valor con la misma regla que la migración.
 
@@ -143,7 +143,7 @@ No se pide ninguna excepción.
 
 ## Qué se ha probado
 
-- **La migración, sobre el esquema real en SQLite,** de ida y vuelta, con las cuatro combinaciones de los campos antiguos. Cada una da el origen esperado y vuelve a su valor. La tabla rechaza un origen desconocido y `http` sin dirección, y conserva el límite de dos cámaras.
+- **La migración, sobre el esquema real en SQLite,** de ida y vuelta, con las cuatro combinaciones de los campos antiguos. Cada una da el origen esperado. La tabla rechaza un origen desconocido y `http` sin dirección, y conserva el límite de dos cámaras.
 - **Las copias antiguas:** leído en el código que un campo que falta toma su valor inicial. De ahí la traducción.
 
 **Falta por probar:** la migración en PostgreSQL, que hará la CI en el paso 1.
@@ -154,7 +154,7 @@ Cada paso es una rama y un PR, con sus pruebas:
 
 | Paso | Qué se entrega | Cubre | Estado |
 |---|---|---|---|
-| 1 | **Un solo origen**: campo, migración, copias, archivado, recogida y órdenes del VPS. La API actual sigue valiendo: activar la recogida pasa a HTTP, y pararla, a FTP. Se corrige el texto del interruptor | `ORI-1`, `ORI-3`, `ORI-4`, `ORI-8`, `ORI-15`, `ORI-16` | Pendiente |
+| 1 | **Un solo origen**: campo, migración, copias, archivado, recogida y órdenes del VPS. La API actual sigue valiendo: activar la recogida pasa a HTTP, y pararla, a FTP. Se corrige el texto del interruptor | `ORI-1`, `ORI-3`, `ORI-4`, `ORI-8`, `ORI-15`, `ORI-16` | Construido en la rama `feat/webcams-origen`, sin integrar |
 | 2 | **Pantalla y API nuevas**: selector, desactivar, asignar, renombrar y ayuda del FTP. Se retira la ruta antigua. `FUNCTIONAL_SPECS.md` y `DEPLOYMENT.md` al día | `ORI-2`, `ORI-5` a `ORI-7`, `ORI-9` a `ORI-14`, `ORI-17`, `ORI-18` | Pendiente |
 
 **Pruebas:**

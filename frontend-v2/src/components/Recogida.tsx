@@ -49,7 +49,7 @@ function Una({ c, recargar }: { c: CamaraRecogida; recargar: () => Promise<void>
       {cambiar && <button type="button" className="btn w" style={{ marginTop: 8 }} disabled={ocupado} onClick={() => { setCambiar(false); setUrl(''); setPrueba(null) }}>Cancelar</button>}
     </form> : <>
       <Fila i={Camera} t={c.servidor ?? 'Dirección ilegible'} d={c.servidor ? 'Dirección guardada' : 'El servidor no puede descifrarla: vuelve a escribirla'} />
-      <Interruptor t="Recoger una imagen por minuto" d="Si esta cámara también envía por FTP, gastará el doble de datos" v={c.recogida_activa} on={v => { if (!ocupado) guardar({ activa: v }, v ? 'Recogida activada' : 'Recogida parada') }} />
+      <Interruptor t="Recoger una imagen por minuto" d="Mientras esté activa, no se guardan las fotos que esta cámara envíe por FTP" v={c.recogida_activa} on={v => { if (!ocupado) guardar({ activa: v }, v ? 'Recogida activada' : 'Recogida parada') }} />
       {intento && <div className="mt"><Aviso ok={intento.ok}>{intento.texto}</Aviso></div>}
       <div className="btns">{botonProbar}<button type="button" className="btn o" disabled={ocupado} onClick={() => { setCambiar(true); setPrueba(null) }}>Cambiar</button><button type="button" className="btn o" disabled={ocupado} onClick={quitar}>Quitar</button></div>
     </>}

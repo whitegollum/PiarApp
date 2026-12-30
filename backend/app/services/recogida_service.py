@@ -94,19 +94,19 @@ def servidor(camara: Camara) -> str | None:
 
 
 def configurar(db: Session, camara: Camara, url: str | None, activa: bool | None) -> None:
-    """Sin URL, conserva la que había; vacía, la borra y para la recogida."""
+    """Sin URL, conserva la que había; vacía, la borra. Con la recogida activa el origen es HTTP; parada, FTP."""
     if url is not None:
         url = url.strip()
         if url:
             validar_url(url)
         camara.url_recogida = cifrar(url) if url else None
         camara.recogida_intento_en = camara.recogida_error = None
+    if activa and not camara.url_recogida and url != "":
+        raise ReglaIncumplida("Escribe la dirección de la imagen antes de activar la recogida")
     if activa is not None:
-        camara.recogida_activa = activa
-    if not camara.url_recogida:
-        if activa and url != "":
-            raise ReglaIncumplida("Escribe la dirección de la imagen antes de activar la recogida")
-        camara.recogida_activa = False
+        camara.origen = "http" if activa else "ftp"
+    if camara.origen == "http" and not camara.url_recogida:
+        camara.origen = "ftp"
     db.commit()
 
 
@@ -295,10 +295,10 @@ def _recoger_una(numero: int, cifrada: str, ahora: datetime) -> str | None:
 
 
 def recoger(db: Session, ahora: datetime | None = None) -> int:
-    """Pide una imagen a cada cámara con la recogida activa. Devuelve cuántas ha obtenido."""
+    """Pide una imagen a cada cámara con origen HTTP. Devuelve cuántas ha obtenido."""
     ahora = ahora or datetime.now(timezone.utc)
     camaras = db.query(Camara.numero, Camara.url_recogida, Camara.recogida_error).filter(
-        Camara.activa.is_(True), Camara.recogida_activa.is_(True), Camara.url_recogida.isnot(None)).all()
+        Camara.origen == "http").all()
     db.rollback()  # Puede tardar: que no quede una transacción abierta
     if not camaras:
         return 0

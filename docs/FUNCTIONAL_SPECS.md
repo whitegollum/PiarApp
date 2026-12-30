@@ -1105,7 +1105,7 @@ Así queda con la limpieza diaria activada. Recién instalada solo simula, y no 
 - **Qué se puede obtener:** la imagen más reciente, con su hora, y tres animaciones en vídeo: último día, último mes y último año.
 - **Quién:** los socios activos del club, con sesión. No hay direcciones públicas.
 - **Cómo:** `GET /api/clubes/{club_id}/camaras/{numero}/imagen?vista=reciente|dia|mes|anio`. Qué webcams hay y la hora de su última imagen: `GET /api/clubes/{club_id}/camaras/ultimas`. En la versión 2, los socios las ven en **Club → Webcams**: la última foto, con su hora y un aviso si tiene más de 10 minutos, y las tres animaciones. El frontal clásico no las enseña.
-- **Recogida por URL:** para las cámaras que no envían, un administrador del club escribe la dirección de la foto en la versión 2, en Configuración → Campo. Se guarda cifrada y no se vuelve a enseñar.
+- **Recogida por URL:** para las cámaras que no envían, un administrador del club escribe la dirección de la foto en la versión 2, en Configuración → Campo. Se guarda cifrada y no se vuelve a enseñar. Con la recogida activa, no se guarda lo que esa cámara envíe por FTP: cada una usa una sola vía.
 - **Copia de seguridad:** no incluye las imágenes ni las animaciones.
 
 La puesta en marcha está en [DEPLOYMENT.md](DEPLOYMENT.md).

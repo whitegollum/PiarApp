@@ -5,6 +5,7 @@ Requisitos y diseño: docs/especificaciones/webcams-requisitos.md y webcams-dise
 
     CAMARAS_DIR/entrada/<n>/<hora UTC>-<aleatorio>.jpg    lo que deja el servidor FTP
     CAMARAS_DIR/recogida/<n>/...                          lo que trae recogida_service, con los mismos nombres
+                                                          De las dos, solo se archiva la del origen de la cámara
     CAMARAS_DIR/archivo/<n>/AAAA/MM/DD/HHMM.jpg           lo comprobado, una por minuto, en UTC
 """
 import asyncio
@@ -53,6 +54,9 @@ _NOMBRE_ARCHIVO = re.compile(r"(\d{4})/(\d{2})/(\d{2})/(\d{4})\.jpg")
 
 # Las tareas programadas van en hilos distintos, y todas mueven o borran archivos
 _uno_a_la_vez = Lock()
+
+# Carpetas de las que ya se ha avisado que se descarta lo que llega, para no repetirlo cada minuto
+_descartando: set[Path] = set()
 
 
 class ImagenNoValida(Exception):
@@ -118,17 +122,40 @@ def _archivar_una(numero: int, archivo: Path) -> datetime | None:
     return llegada
 
 
+def _descartar(numero: int, origen: str, carpeta: Path) -> None:
+    """Borra lo que llega por una vía que no es la elegida: si se quedara, llenaría la entrada."""
+    borradas = 0
+    try:
+        for archivo in carpeta.glob("*.jpg"):
+            archivo.unlink()
+            borradas += 1
+    except OSError:
+        logger.exception("Cámara %s: no se puede borrar lo que se descarta", numero)
+    if borradas and carpeta not in _descartando:
+        _descartando.add(carpeta)
+        logger.warning("Cámara %s: su origen es «%s» y llegan fotos a %s. Se descartan (%d por ahora)",
+                       numero, origen, carpeta.parent.name, borradas)
+
+
 def archivar(db: Session) -> int:
-    """Pasa de la entrada al archivo lo que hayan enviado las cámaras activas. Devuelve cuántas."""
+    """Archiva lo que llega por el origen de cada cámara y descarta lo demás. Devuelve cuántas.
+
+    Lo que envíe una cámara sin ficha se queda esperando, para archivarlo cuando se dé de alta.
+    """
     with _uno_a_la_vez:
         raiz, total = _raiz(), 0
-        numeros = [n for (n,) in db.query(Camara.numero).filter(Camara.activa.is_(True)).order_by(Camara.numero)]
+        camaras = db.query(Camara.numero, Camara.origen).order_by(Camara.numero).all()
         db.rollback()  # Con mucho pendiente se tarda: que no quede una transacción abierta
-        for numero in numeros:
+        for numero, origen in camaras:
+            vias = {"ftp": raiz / "entrada" / str(numero), "http": carpeta_recogida(numero)}
+            elegida, ultima = vias.pop(origen, None), None
+            for carpeta in vias.values():
+                _descartar(numero, origen, carpeta)
+            if not elegida:
+                continue
+            _descartando.discard(elegida)
             try:
-                ultima = None
-                pendientes = [*(raiz / "entrada" / str(numero)).glob("*.jpg"), *carpeta_recogida(numero).glob("*.jpg")]
-                for archivo in sorted(pendientes, key=lambda p: p.name):  # el nombre empieza por la hora
+                for archivo in sorted(elegida.glob("*.jpg")):  # el nombre empieza por la hora
                     try:
                         llegada = _archivar_una(numero, archivo)
                     except ImagenNoValida as motivo:
@@ -359,7 +386,8 @@ def _avisar_del_espacio(db: Session, usado: int, maximo: int) -> None:
 
 # ==================== ALTA ====================
 
-def dar_de_alta(db: Session, numero: int, slug: str, nombre: str, conservar_imagenes: bool = False) -> Camara:
+def dar_de_alta(db: Session, numero: int, slug: str, nombre: str, conservar_imagenes: bool = False,
+                origen: str = "ftp") -> Camara:
     if numero not in NUMEROS:
         raise ReglaIncumplida("La cámara tiene que ser la 1 o la 2")
     club = db.query(Club).filter(Club.slug == slug).first()
@@ -372,7 +400,7 @@ def dar_de_alta(db: Session, numero: int, slug: str, nombre: str, conservar_imag
         raise ReglaIncumplida(f"La cámara {numero} tiene imágenes archivadas de antes")
     if not conservar_imagenes:
         shutil.rmtree(carpeta_animaciones(numero), ignore_errors=True)
-    camara = Camara(club_id=club.id, numero=numero, nombre=nombre)
+    camara = Camara(club_id=club.id, numero=numero, nombre=nombre, origen=origen)
     db.add(camara)
     db.commit()
     return camara

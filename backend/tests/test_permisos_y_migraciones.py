@@ -255,6 +255,31 @@ def test_los_roles_antiguos_se_convierten(bd_vacia):
             assert roles == ["administrador", "administrador", "socio", "socio", "socio"]
 
 
+def test_el_origen_de_las_camaras_se_convierte_y_se_puede_deshacer(bd_vacia):
+    """ORI-15."""
+    from alembic import command
+    casos = [((True, False, None), "ftp"), ((True, False, "x"), "ftp"), ((True, True, "x"), "http"),
+             ((False, True, "x"), "desactivada"), ((False, False, None), "desactivada")]
+    config = migrations.get_alembic_config()
+    command.upgrade(config, "7e4b2c9a6d13")
+    with bd_vacia.begin() as conexion:
+        conexion.exec_driver_sql("INSERT INTO usuarios (id, email, nombre_completo) VALUES (1, 'a@example.com', 'A')")
+        conexion.exec_driver_sql("INSERT INTO clubes (id, nombre, slug, creador_id) VALUES (1, 'A', 'a', 1)")
+        conexion.exec_driver_sql("INSERT INTO camaras (id, club_id, numero, nombre, activa) VALUES (1, 1, 1, 'Pista', true)")
+    for (activa, recogida, url), origen in casos:
+        with bd_vacia.begin() as conexion:
+            conexion.execute(text("UPDATE camaras SET activa = :a, recogida_activa = :r, url_recogida = :u"),
+                             {"a": activa, "r": recogida, "u": url})
+        command.upgrade(config, "a4d86f1b3e57")
+        with bd_vacia.connect() as conexion:
+            assert conexion.execute(text("SELECT origen, url_recogida, nombre FROM camaras")).one() == (origen, url, "Pista")
+        command.downgrade(config, "7e4b2c9a6d13")
+        with bd_vacia.connect() as conexion:
+            fila = conexion.execute(text("SELECT activa, recogida_activa, url_recogida FROM camaras")).one()
+        # Desactivada, no se recuerda si la recogida estaba activa: entonces tampoco funcionaba
+        assert (bool(fila[0]), bool(fila[1]), fila[2]) == (activa, recogida and activa, url)
+
+
 def test_las_migraciones_no_apagan_el_registro(bd_vacia):
     import logging
     nivel = logging.getLogger().level

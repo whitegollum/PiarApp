@@ -12,6 +12,7 @@ import { useClub } from '../components/Club'
 import { BotonVuelo, useGafas } from '../components/PanelCanales'
 import { Ava, Hocico } from '../components/Pig'
 import { Carga, Fila, Hoja, Huesos, Vacio } from '../components/ui'
+import { TarjetaWebcams, useWebcams } from '../components/Webcam'
 import { fotoDe, HojaQR } from './Canales'
 
 interface Viento { wind_speed_10m: number; wind_gusts_10m: number; wind_direction_10m: number }
@@ -59,6 +60,7 @@ export default function Inicio() {
   const tareas = useApi<Tarea[]>(`${ruta}/tareas-comunitarias?estado=abierta`)
   const doc = useApi<Documentacion>('/documentacion/me')
   const rec = useApi<Reciente[]>(`${ruta}/contenido-reciente`)
+  const webcams = useWebcams(ruta, 300000)  // cada 5 minutos, por los datos del móvil (VIS-14)
 
   const ahora = Date.now()
   const prox = eventos.datos?.filter(e => new Date(e.fecha_inicio).getTime() > ahora && e.estado !== 'cancelado').sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio))[0]
@@ -88,7 +90,8 @@ export default function Inicio() {
             {mio ? <BotonVuelo c="act" m={mio} ocupado={ocupado} on={async () => { setOcupado(true); await volar(); setOcupado(false) }} /> : <Link className="act" to={`${base}/canales`}><Plane size={20} />A volar</Link>}
             <Link className="act" to={`${base}/canales`}><Radio size={20} />Canales</Link>
             <button type="button" className="act" onClick={() => setHoja('qr')}><QrCode size={20} />Invitar</button>
-            <button type="button" className="act" onClick={() => setHoja('camara')}><Video size={20} />Cámara</button>
+            {webcams.datos?.camaras.length ? <Link className="act" to={`${base}/webcams`}><Video size={20} />Cámara</Link>
+              : <button type="button" className="act" onClick={() => setHoja('camara')}><Video size={20} />Cámara</button>}
           </div>
           {sinSenal && <p className="warn"><WifiOff size={20} />Sin conexión: los canales pueden no estar al día.</p>}
           {!panel ? !sinSenal && <Huesos n={2} /> : <>
@@ -101,6 +104,8 @@ export default function Inicio() {
             <div className="foot"><Link className="more" style={{ paddingTop: 12 }} to={`${base}/canales`}>{libres} canales libres</Link><span className="sm mute">{enAire} en el aire</span></div>
           </>}
         </section>
+        {/* Debajo de los botones de volar: al aparecer, no los mueve (VIS-4) */}
+        <TarjetaWebcams w={webcams} ruta={ruta} base={base} />
       </div>
       <div className="stack">
         <section className="card"><div className="head"><h2>Tu actividad</h2></div><div className="rail">

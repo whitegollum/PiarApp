@@ -210,6 +210,12 @@ video.entero{aspect-ratio:auto;max-height:80vh}
 .webcam button{display:block;width:100%;cursor:zoom-in}
 .webcam img{display:block;width:100%;height:auto}
 .pie{margin:0 0 10px}
+.webcams{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+.webcams a{display:grid;align-content:start;gap:2px;color:inherit}
+.webcams b{overflow-wrap:anywhere}
+.webcams .foto{display:grid;place-items:center;aspect-ratio:16/9;height:auto;border-radius:var(--r-tile);overflow:hidden;background:var(--raise);margin-bottom:6px}
+.webcams img{display:block;width:100%;height:100%;object-fit:cover}
+.webcams .aviso{display:flex;gap:6px;align-items:flex-start;font-weight:650;color:var(--red)}
 .burb{max-width:86%;background:var(--raise);border-radius:20px 20px 20px 6px;padding:11px 15px;justify-self:start;overflow-wrap:anywhere}
 .burb.yo{justify-self:end;background:var(--acc);border-radius:20px 20px 6px 20px}
 .envia{display:flex;gap:8px;position:sticky;bottom:calc(92px + env(safe-area-inset-bottom));margin-top:16px}

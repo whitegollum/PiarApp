@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { TriangleAlert } from 'lucide-react'
 import { api, ApiError } from '../lib/api'
 import { useApi, useSondeo } from '../lib/hooks'
 import type { VistaWebcam, Webcam, Webcams } from '../lib/types'
@@ -67,6 +69,36 @@ export function FotoWebcam({ c, a, w, reintentar }: { c: Webcam; a?: Archivo; w:
     {a?.url ? <Ampliable key={c.numero} src={a.url} alt={`${c.nombre}, foto de ${hora}`} /> : !aviso && <Huesos n={1} />}
     {aviso?.reintentar && <button type="button" className="btn mt" onClick={reintentar}>Reintentar</button>}
   </>
+}
+
+/** Las webcams en Inicio. Sin webcams, o mientras no se sepa si las hay, no aparece nada (VIS-2, VIS-4). */
+export function TarjetaWebcams({ w, ruta, base }: { w: Lista; ruta: string; base: string }) {
+  const { bajar, ver } = useArchivos(ruta)
+  // Con `w.datos`: si una descarga falló, se repite en la siguiente consulta aunque la hora sea la misma
+  useEffect(() => w.datos?.camaras.forEach(c => { if (c.ultima_imagen_en) bajar(c.numero, 'reciente', Date.parse(c.ultima_imagen_en)) }), [bajar, w.datos])
+  if (!w.datos?.camaras.length) return null
+  const fotos = w.datos.camaras.map(c => ({ c, a: ver(c.numero, 'reciente') }))
+  // Un fallo de la consulta es de todas: se dice una vez
+  const general = w.error && avisoDeFoto({ fallo: w.error, fecha: fotos.find(f => f.a?.fecha)?.a?.fecha, ahora: w.ahora, zona: w.zona })
+  return <section className="card">
+    <div className="head"><h2>Webcams</h2></div>
+    {general && <Aviso>{general.texto}</Aviso>}
+    <div className="webcams">{fotos.map(({ c, a }) => <MiniWebcam key={c.numero} c={c} a={a} w={w} to={`${base}/webcams?camara=${c.numero}`} />)}</div>
+    {(general || fotos.some(f => f.a?.error)) && <button type="button" className="btn mt" onClick={w.recargar}>Reintentar</button>}
+  </section>
+}
+/** Una foto de la tarjeta. El enlace entero dice la cámara, la hora y el aviso, así que la foto no los repite. */
+export function MiniWebcam({ c, a, w, to }: { c: Webcam; a?: Archivo; w: Pick<Lista, 'error' | 'ahora' | 'zona'>; to: string }) {
+  const nunca = !c.ultima_imagen_en && !a?.url
+  // Si falla la consulta, avisa la tarjeta: no se puede saber si la cámara ha dejado de enviar
+  const aviso = w.error ? null : avisoDeFoto({ fallo: a?.error && { texto: a.error.message, status: a.error.status }, fecha: a?.fecha, ahora: w.ahora, zona: w.zona })
+  return <Link to={to}>
+    <span className={`foto${nunca || a?.url || a?.error ? '' : ' hueso'}`}>{a?.url ? <img src={a.url} alt="" /> : (nunca || a?.error) && <span className="mute sm">Sin imagen</span>}</span>
+    <b>{c.nombre}</b>
+    {a?.fecha && <span className="mute sm num">{haceCuanto(w.ahora.getTime() - a.fecha.getTime())} · {horaDeFoto(a.fecha, w.zona, w.ahora)}</span>}
+    {nunca && <span className="mute sm">Esta cámara todavía no ha enviado ninguna imagen</span>}
+    {aviso && <span className="aviso sm"><TriangleAlert size={18} /><span>{aviso.texto}</span></span>}
+  </Link>
 }
 
 /** Al tocarla se ve a tamaño completo, centrada en ese punto, y se puede desplazar. */

@@ -154,7 +154,7 @@ Cada paso es una rama y un PR, con sus pruebas:
 
 | Paso | Qué se entrega | Cubre | Estado |
 |---|---|---|---|
-| 1 | **Consulta para socios**, y vídeos sin caché | `VIS-18` a `VIS-20` | Pendiente |
+| 1 | **Consulta para socios**, y vídeos sin caché | `VIS-18` a `VIS-20` | Construido en la rama `feat/webcams-consulta`, sin integrar |
 | 2 | **Pantalla de webcams**, con su entrada en el menú Club | `VIS-5` a `VIS-17`, `VIS-22` a `VIS-24` | Pendiente. Antes, medir fotos y vídeos reales |
 | 3 | **Tarjeta y botón en Inicio**, y `FUNCTIONAL_SPECS.md` | `VIS-1` a `VIS-4`, `VIS-21`, y `VIS-10` a `VIS-12`, `VIS-14` y `VIS-15` en Inicio | Pendiente |
 

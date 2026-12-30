@@ -305,7 +305,7 @@ def test_cada_animacion(client, db, club, camara, socio, creados, vista):
     r = pedir(client, club, socio, vista)
     assert (r.status_code, r.content, r.headers["content-type"]) == (200, b"video", "video/mp4")
     assert parsedate_to_datetime(r.headers["last-modified"]) == imagen
-    assert r.headers["cache-control"].startswith("private")
+    assert r.headers["cache-control"] == "private, no-store"  # VIS-20: otra cuenta del mismo navegador no lo hereda
 
 
 def test_quien_puede_verlas(client, db, club, camara, socio):

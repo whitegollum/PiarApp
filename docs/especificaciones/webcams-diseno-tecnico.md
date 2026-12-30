@@ -225,7 +225,7 @@ Hay que añadir el modelo a la lista de `data_transfer.py`, para que la ficha en
 
 - Los permisos los comprueba `requiere_miembro`, como en el resto de rutas de club.
 - `vista` es una lista cerrada y `numero` un entero. Nunca se construye una ruta con texto que mande el usuario.
-- Se responde con `Cache-Control: private`, y sin guardar en caché la imagen más reciente.
+- Se responde con `Cache-Control: private, no-store`, también en los vídeos: si se guardaran, el navegador se los daría a otra cuenta que entrara después.
 - La sesión va en una cabecera, que las etiquetas `<img>` y `<video>` no pueden enviar. El frontal descarga el archivo con `api.blob`, que ya existe en la versión 2.
 - Nada de esto se sirve desde `/uploads`, que es público.
 

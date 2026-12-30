@@ -1,6 +1,6 @@
 # Pantalla de las webcams: requisitos
 
-> **Fecha:** 2026-12-30 · **Estado:** aprobado el 2026-12-30 · **Prefijo:** `VIS` · **Siguiente paso:** aprobar el [diseño técnico](webcams-pantalla-diseno-tecnico.md)
+> **Fecha:** 2026-12-30 · **Estado:** aprobado el 2026-12-30 · **Prefijo:** `VIS` · **Siguiente paso:** construir según el [diseño técnico](webcams-pantalla-diseno-tecnico.md)
 
 Es la parte que [webcams-requisitos.md](webcams-requisitos.md) dejó para definir aparte: **ver** las webcams. Cómo se reciben, se guardan y se borran las imágenes no cambia.
 

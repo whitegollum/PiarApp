@@ -1,6 +1,6 @@
 # Pantalla de las webcams: diseño técnico
 
-> **Fecha:** 2026-12-30 · **Estado:** borrador · **Requisitos:** [webcams-pantalla-requisitos.md](webcams-pantalla-requisitos.md) (`VIS-1` a `VIS-24`)
+> **Fecha:** 2026-12-30 · **Estado:** aprobado el 2026-12-30 · **Requisitos:** [webcams-pantalla-requisitos.md](webcams-pantalla-requisitos.md) (`VIS-1` a `VIS-24`)
 
 ## Resumen
 

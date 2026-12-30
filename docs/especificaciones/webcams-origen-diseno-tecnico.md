@@ -1,13 +1,14 @@
 # Origen de cada webcam: diseño técnico
 
-> **Fecha:** 2026-12-30 · **Estado:** borrador · **Requisitos:** [webcams-origen-requisitos.md](webcams-origen-requisitos.md) (`ORI-1` a `ORI-16`)
+> **Fecha:** 2026-12-30 · **Estado:** borrador · **Requisitos:** [webcams-origen-requisitos.md](webcams-origen-requisitos.md) (`ORI-1` a `ORI-18`)
 
 ## Resumen
 
 - Un solo campo, `origen`, sustituye a los dos de hoy (`activa` y `recogida_activa`). Así es imposible que FTP y HTTP estén activos a la vez, y la base de datos lo garantiza.
 - La tarea que ya archiva cada 20 segundos toma solo las fotos del origen elegido y borra las que lleguen por la otra vía.
 - En Configuración → Campo, cada cámara tiene un selector **Desactivada / FTP / HTTP**. Un superadministrador puede asignar ahí un número libre.
-- El servidor FTP no cambia. Son dos pasos, cada uno en su PR.
+- El servidor FTP no cambia. Una ventana de ayuda da los comandos para crear la contraseña de cada cámara en el VPS.
+- Son dos pasos, cada uno en su PR.
 
 ## Piezas
 
@@ -21,7 +22,8 @@
 | API | `backend/app/routes/camaras.py`, `schemas/camara.py` | Rutas de abajo |
 | Órdenes del VPS | `backend/scripts/camaras.py` | `alta` acepta `--origen` (por defecto, `ftp`), y `lista` lo enseña |
 | Pantalla | `frontend-v2/src/components/CamarasClub.tsx` (sustituye a `Recogida.tsx`) | Selector, dirección HTTP, datos del FTP y asignación |
-| Reglas de la pantalla | `frontend-v2/src/lib/camaras.ts` (nuevo) y sus pruebas | Textos de estado y de confirmación |
+| Ayuda del FTP | `frontend-v2/src/components/AyudaFtp.tsx` (nuevo) | Datos para la cámara y comandos del servidor |
+| Reglas de la pantalla | `frontend-v2/src/lib/camaras.ts` (nuevo) y sus pruebas | Textos de estado y de confirmación, y comandos de cada cámara |
 
 `camaras_service.py` está cerca de las 400 líneas (`ARQ-6`): por eso la configuración va en su propio archivo.
 
@@ -65,8 +67,8 @@ En cada pasada, cada 20 segundos, para cada cámara asignada a un club:
 | `POST /api/clubes/{club_id}/camaras/{numero}/recogida/probar` | Administrador del club | Como hoy, y también con la cámara desactivada |
 | `PUT /api/clubes/{club_id}/camaras/{numero}/recogida` | — | Se retira en el paso 2 |
 
-- **Cada cámara** trae `numero`, `nombre`, `origen`, `ultima_imagen_en`, `servidor` (solo el nombre), `tiene_url`, `recogida_intento_en`, `recogida_error`, y `ftp` con usuario y carpeta. Nunca la dirección completa ni la contraseña.
-- **`libres`** son los números sin club y cuántas fotos tienen esperando. Va vacía para quien no es superadministrador (`ORI-12`).
+- **Cada cámara** trae `numero`, `nombre`, `origen`, `ultima_imagen_en`, `servidor` (solo el nombre), `tiene_url`, `recogida_intento_en`, `recogida_error`, y `ftp` con servidor, puerto, usuario y carpeta. Nunca la dirección completa ni la contraseña.
+- **`libres`** son los números sin club, con sus datos `ftp` y cuántas fotos tienen esperando. Va vacía para quien no es superadministrador (`ORI-12`).
 - **`ahora`** es la hora del servidor: el reloj del móvil puede ir mal.
 - **Las consultas de los socios no cambian**: dejan de incluir la cámara en cuanto se desactiva (`ORI-7`).
 
@@ -87,7 +89,7 @@ Solo cambia la versión 2, en Configuración → Campo. Cada cámara:
 1. **Nombre**, que se puede cambiar, y **última foto**: «Hace 1 minuto», «Sin fotos nuevas desde las 16:52» o «Todavía no ha llegado ninguna». Usa las reglas de `lib/webcams.ts`, con el mismo límite de 10 minutos.
 2. **Selector** Desactivada / FTP / HTTP, con el componente `Seg`.
 3. Debajo, según el origen:
-   - **FTP:** usuario `camara1` y carpeta `/1`, y que la contraseña se crea en el servidor.
+   - **FTP:** usuario `camara1`, carpeta `/1` y un botón **Cómo configurarla**, que abre la ayuda.
    - **HTTP:** la dirección, con Probar, Cambiar y el resultado del último intento.
    - **Desactivada:** que los socios no la ven y que sus fotos se conservan. Si queda una dirección guardada, se puede quitar.
 
@@ -99,11 +101,29 @@ Solo cambia la versión 2, en Configuración → Campo. Cada cámara:
 
 **Número libre:** solo para superadministradores, con «Cámara 2, sin asignar. Hay 214 fotos esperando» y un botón **Asignar a este club**, que pide nombre y origen. Si se elige otro origen que FTP, avisa de que esas fotos se borrarán.
 
+**Ventana de ayuda del FTP** (`ORI-17`, `ORI-18`), con el componente `Hoja`. También se abre desde un número libre, porque la contraseña se puede crear antes de asignarlo. Dos partes:
+
+1. **En la cámara**, para cualquier administrador: servidor, puerto 21, FTP sin cifrar, modo pasivo, usuario, carpeta y una foto cada 60 segundos. A quien no es superadministrador se le dice que pida a uno la contraseña.
+2. **En el servidor**, solo para superadministradores. Empieza por «Entra en el servidor por SSH y ve a la carpeta de PiarApp». Cada comando va con lo que hace y un botón **Copiar**:
+
+| Para | Comando, con el número de la cámara ya puesto |
+|---|---|
+| Crear la contraseña. Se ve una sola vez | `docker compose --env-file .env -f ftp-camaras/docker-compose.yml run --rm alta 2` |
+| Cambiarla. La anterior deja de valer | El mismo, con `--cambiar` al final |
+| Ver qué está llegando | `docker compose --env-file .env -f ftp-camaras/docker-compose.yml logs --tail 30 ftp` |
+| Arrancar el servidor FTP, si está parado | `docker compose --env-file .env -f ftp-camaras/docker-compose.yml up -d` |
+
+- **PiarApp no sabe si la contraseña ya existe.** La ayuda lo explica: si el primer comando responde que ya existe, hay que usar el de cambiarla.
+- **Los comandos los monta una función de `lib/camaras.ts`** a partir del número, que solo puede ser 1 o 2. Una prueba comprueba que coinciden con los de `docs/DEPLOYMENT.md`, para que no se queden antiguos.
+- **Si no se puede copiar,** el comando se puede seleccionar a mano, y se avisa.
+
 **Estados:** cargando, error con Reintentar, sin cámaras (no se enseña el bloque, salvo a un superadministrador con números libres) y contenido. Se actualiza cada 30 segundos con la pestaña visible.
 
 ## Configuración
 
-Ninguna variable nueva. Sin `CAMARAS_CARPETA`, `libres` va vacía y no se puede asignar.
+`docker-compose.yml` pasa al backend `FTP_IP_PUBLICA`, que ya está en el `.env` para el servidor FTP, para enseñarla en la ayuda. Si está vacía, la ayuda dice que falta en lugar de dar un dato inventado. No hay ninguna variable nueva que rellenar.
+
+Sin `CAMARAS_CARPETA`, `libres` va vacía y no se puede asignar.
 
 ## Constitución
 
@@ -114,7 +134,7 @@ Ninguna variable nueva. Sin `CAMARAS_CARPETA`, `libres` va vacía y no se puede 
 | `API-3`, `API-4`, `API-7` | `origen` es un `Literal`, y las respuestas tienen esquema. La dirección no aparece en los errores |
 | `API-9` | Sin paginar: son dos como mucho. El código ya lo explica |
 | `DAT-1`, `DAT-4`, `DAT-8` | Migración nueva, y las reglas también en la base de datos |
-| `SEG-14` | La dirección sigue cifrada y no se devuelve |
+| `SEG-1`, `SEG-14` | La dirección sigue cifrada y no se devuelve. La contraseña del FTP no pasa por PiarApp, y los comandos no contienen ninguna |
 | `CAL-3` | Cada ruta prueba 401, 403, 404 de otro club y datos no válidos |
 | `WEB-7`, `WEB-12`, `WEB-15`, `UX-7`, `UX-8` | Confirmaciones, sondeo solo visible, reglas en `lib/`, y avisos con icono y texto |
 | `TRA-6` | Se eliminan los dos campos antiguos, la ruta retirada y `Recogida.tsx` |
@@ -135,12 +155,12 @@ Cada paso es una rama y un PR, con sus pruebas:
 | Paso | Qué se entrega | Cubre | Estado |
 |---|---|---|---|
 | 1 | **Un solo origen**: campo, migración, copias, archivado, recogida y órdenes del VPS. La API actual sigue valiendo: activar la recogida pasa a HTTP, y pararla, a FTP. Se corrige el texto del interruptor | `ORI-1`, `ORI-3`, `ORI-4`, `ORI-8`, `ORI-15`, `ORI-16` | Pendiente |
-| 2 | **Pantalla y API nuevas**: selector, desactivar, asignar y renombrar. Se retira la ruta antigua. `FUNCTIONAL_SPECS.md` y `DEPLOYMENT.md` al día | `ORI-2`, `ORI-5` a `ORI-7`, `ORI-9` a `ORI-14` | Pendiente |
+| 2 | **Pantalla y API nuevas**: selector, desactivar, asignar, renombrar y ayuda del FTP. Se retira la ruta antigua. `FUNCTIONAL_SPECS.md` y `DEPLOYMENT.md` al día | `ORI-2`, `ORI-5` a `ORI-7`, `ORI-9` a `ORI-14`, `ORI-17`, `ORI-18` | Pendiente |
 
 **Pruebas:**
 
 - **Paso 1:** cada origen con fotos en las dos carpetas; un número sin club conserva las suyas; cambio con una foto en camino; migración de ida y vuelta; copia antigua con una cámara desactivada; una cámara que falla no afecta a la otra.
-- **Paso 2:** permisos de cada ruta, asignación simultánea, `http` sin dirección no cambia nada, socio sin datos de configuración. En el navegador, los tres orígenes, sus confirmaciones y un fallo al guardar, en móvil y escritorio.
+- **Paso 2:** permisos de cada ruta, asignación simultánea, `http` sin dirección no cambia nada, socio sin datos de configuración, y comandos correctos para cada cámara. Un administrador que no es superadministrador no ve los comandos. En el navegador, los tres orígenes, sus confirmaciones y un fallo al guardar, en móvil y escritorio.
 
 **Antes de desplegar el paso 1:** si una cámara que envía por FTP tiene también la recogida activa, **quedará en HTTP y dejará de guardar las del FTP**. Hay que parar la recogida antes, o cambiarla después.
 

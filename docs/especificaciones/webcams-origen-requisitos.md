@@ -1,6 +1,6 @@
 # Origen de cada webcam: requisitos
 
-> **Fecha:** 2026-12-30 · **Estado:** aprobado el 2026-12-30 · **Prefijo:** `ORI` · **Siguiente paso:** aprobar el [diseño técnico](webcams-origen-diseno-tecnico.md)
+> **Fecha:** 2026-12-30 · **Estado:** aprobado el 2026-12-30, y ampliado ese día con la ayuda del FTP (`ORI-17`, `ORI-18`), a petición de la persona responsable · **Prefijo:** `ORI` · **Siguiente paso:** aprobar el [diseño técnico](webcams-origen-diseno-tecnico.md)
 
 Completa [webcams-requisitos.md](webcams-requisitos.md). Sigue habiendo **dos cámaras como máximo**.
 
@@ -56,6 +56,11 @@ Comprobado en el código el 2026-12-30, y en el VPS con los datos que dio la per
 - **ORI-12** (P1). Un administrador que no es superadministrador no puede asignarse un número libre: las fotos que esperan podrían ser de otro club.
 - **ORI-13** (P2). El administrador del club puede cambiar el nombre de sus cámaras.
 
+### Ayuda para el FTP
+
+- **ORI-17** (P1). Junto a cada cámara, un superadministrador puede abrir una **ventana de ayuda** con los comandos que hay que ejecutar en el servidor, ya escritos para esa cámara y con un botón para copiarlos: crear su contraseña, cambiarla y ver si llegan sus fotos. También sale con un número todavía sin asignar. PiarApp solo los enseña: no los ejecuta ni conoce la contraseña.
+- **ORI-18** (P1). La misma ventana da los datos que hay que escribir en la cámara: servidor, puerto, modo pasivo, usuario, carpeta e intervalo. El administrador del club ve estos datos, y que la contraseña se pide a un superadministrador, pero no los comandos.
+
 ### Permisos y compatibilidad
 
 - **ORI-14** (P1). Los socios no ven ni cambian el origen, el nombre del servidor ni los datos del FTP.
@@ -80,6 +85,7 @@ Anotado en [webcams-requisitos.md](webcams-requisitos.md):
 - [ ] Elegir HTTP sin dirección no cambia nada, tampoco por la API
 - [ ] Un superadministrador asigna una cámara desde PiarApp con fotos esperando, y en un minuto se ven
 - [ ] Un administrador del club recibe un rechazo al intentar asignarse un número libre, y un socio, al intentar cambiar un origen
+- [ ] Con solo la ventana de ayuda, un superadministrador crea la contraseña de una cámara en el VPS, la configura y ve llegar la primera foto
 - [ ] Al actualizar el VPS, la cámara que ya funcionaba sigue archivando sin tocar nada
 
 ## Riesgos
@@ -94,7 +100,7 @@ Anotado en [webcams-requisitos.md](webcams-requisitos.md):
 
 - Una tercera cámara.
 - Usar FTP y HTTP a la vez en una cámara, o pasar de una a otra solo si la primera falla.
-- Crear o cambiar la contraseña del FTP desde PiarApp: el servidor FTP está aislado a propósito (`CAM-21`).
+- Crear o cambiar la contraseña del FTP desde PiarApp: el servidor FTP está aislado a propósito (`CAM-21`). En su lugar, la ayuda da los comandos (`ORI-17`).
 - Pasar una cámara de un club a otro, y borrar su histórico.
 - El frontal clásico.
 
@@ -106,3 +112,4 @@ Anotado en [webcams-requisitos.md](webcams-requisitos.md):
 | D-2 | En la aplicación se elige, para cada cámara, entre desactivada, FTP y HTTP | 2026-12-30 |
 | D-3 | Solo un superadministrador asigna una cámara libre a un club. Después la gestiona el administrador del club | 2026-12-30 |
 | D-4 | Al cambiar de origen se conservan las fotos guardadas | 2026-12-30 |
+| D-5 | La contraseña del FTP se sigue creando en el VPS, para no cambiar la arquitectura. PiarApp enseña los comandos en una ventana de ayuda | 2026-12-30 |

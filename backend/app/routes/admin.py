@@ -20,6 +20,7 @@ from app.models.socio import Socio
 from app.models.votacion import Votacion
 from app.models.comentario import Comentario
 from app.models.asistencia import AsistenciaEvento
+from app.models.camara import Camara
 from app.models.canal import CanalOcupacion
 from app.models.invitado import InvitadoSesion
 from app.models.tareas_comunitarias import (
@@ -117,7 +118,7 @@ async def delete_club_endpoint(
         db.query(AsistenciaEvento).filter(AsistenciaEvento.evento_id.in_(eventos)).delete(synchronize_session=False)
         tareas = db.query(TareaComunitaria.id).filter(TareaComunitaria.club_id == club_id)
         db.query(ParticipanteTarea).filter(ParticipanteTarea.tarea_id.in_(tareas)).delete(synchronize_session=False)
-        for modelo in (PuntuacionUsuario, Premio, TareaComunitaria, PeriodoPremios, CanalOcupacion, InvitadoSesion):
+        for modelo in (PuntuacionUsuario, Premio, TareaComunitaria, PeriodoPremios, CanalOcupacion, InvitadoSesion, Camara):
             db.query(modelo).filter(modelo.club_id == club_id).delete(synchronize_session=False)
         # Las conversaciones con el asistente son de cada persona: se conservan sin club
         db.query(ChatSession).filter(ChatSession.club_id == club_id).update(

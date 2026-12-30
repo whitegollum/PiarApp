@@ -48,9 +48,14 @@ services:
       - FRONTEND_URL=${FRONTEND_URL}
       - CORS_ORIGINS=${CORS_ORIGINS}
       - OPENAI_API_KEY=${OPENAI_API_KEY}
+      # Cámaras: sin CAMARAS_CARPETA quedan desactivadas y se monta un volumen vacío
+      - CAMARAS_DIR=${CAMARAS_CARPETA:+/camaras}
+      - CAMARAS_MAX_GB=${CAMARAS_MAX_GB:-10}
+      - CAMARAS_LIMPIEZA_SIMULADA=${CAMARAS_LIMPIEZA_SIMULADA:-true}
     volumes:
       - piar_data:/app/data
       - piar_uploads:/app/uploads
+      - ${CAMARAS_CARPETA:-piar_camaras}:/camaras
 
   frontend:
     build:
@@ -89,4 +94,5 @@ networks:
 volumes:
   piar_data:
   piar_uploads:
+  piar_camaras:
   piar_pgdata:

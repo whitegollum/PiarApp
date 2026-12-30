@@ -13,3 +13,4 @@ from app.models.system_config import SystemConfig
 from app.models.producto import ProductoAfiliacion
 from app.models.alerta import Alerta
 from app.models.tareas_comunitarias import TareaComunitaria, ParticipanteTarea, PuntuacionUsuario, PeriodoPremios, Premio
+from app.models.camara import Camara

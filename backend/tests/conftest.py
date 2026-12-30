@@ -18,6 +18,8 @@ os.environ.update({
     "AGENT_DATA_DIR": f"{_TEMPORAL}/agent",
     "SECRET_KEY": "solo-para-pruebas",
     "SMTP_SERVER": "",
+    "CAMARAS_DIR": "",
+    "CAMARAS_LIMPIEZA_SIMULADA": "true",
     "OPENAI_API_KEY": "",
 })
 

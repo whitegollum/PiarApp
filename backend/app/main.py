@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # Importar modelos para que SQLAlchemy los registre (necesario para Alembic
 # y para metadata.sorted_tables usado por export/import lógico)
-from app.models import usuario, club, socio, miembro_club, evento, noticia, votacion, invitacion, token_google, asistencia, comentario, instalacion, documentacion_reglamentaria, system_config, producto, alerta, tareas_comunitarias, canal, invitado, sso_codigo
+from app.models import usuario, club, socio, miembro_club, evento, noticia, votacion, invitacion, token_google, asistencia, comentario, instalacion, documentacion_reglamentaria, system_config, producto, alerta, tareas_comunitarias, canal, invitado, sso_codigo, camara
 from app.agent import models as agent_models  # noqa: F401
 
 

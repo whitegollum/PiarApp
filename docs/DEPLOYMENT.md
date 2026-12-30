@@ -160,9 +160,40 @@ Recibe las imágenes de las webcams del ranchito. Va en un proyecto de Compose p
 | Variable de `.env` | Por defecto | Uso |
 |---|---|---|
 | `FTP_IP_PUBLICA` | Obligatoria | Dirección que se anuncia a las cámaras |
-| `FTP_MAX_ENTRADA_MB` | 500 | Imágenes pendientes por cámara. **Para la prueba de 48 horas, 2048**: todavía no hay quien las archive, y al llenarse se rechazan las nuevas |
+| `FTP_MAX_ENTRADA_MB` | 500 | Imágenes pendientes por cámara. Al llenarse se rechazan las nuevas. **Si pruebas el FTP sin activar el archivo, 2048**: nadie las retira |
 | `FTP_MIN_LIBRE_GB` | 5 | Con menos espacio libre en el disco no acepta nada |
 | `CAMARAS_ENTRADA`, `FTP_CONFIG` | `/srv/piarapp/camaras/entrada`, `/srv/piarapp/ftp` | Carpetas del servidor |
+
+## Archivo de las cámaras
+
+PiarApp recoge cada 20 segundos lo que deja el servidor FTP, comprueba que es un JPEG y guarda una imagen por minuto en `archivo/<cámara>/AAAA/MM/DD/HHMM.jpg`, en UTC. **Sin configurar, PiarApp funciona como siempre.**
+
+**La primera vez**, después de crear las carpetas del servidor FTP:
+
+1.  Añadir al `.env`: `CAMARAS_CARPETA=/srv/piarapp/camaras`
+2.  Desplegar el backend: `docker compose up -d --build backend`
+3.  Dar de alta cada cámara. El club se indica por su nombre corto, el de su dirección en PiarApp:
+
+    ```bash
+    docker compose exec backend python scripts/camaras.py alta 1 --club <nombre-corto> --nombre "Pista"
+    ```
+
+4.  Comprobar que llegan: `docker compose exec backend python scripts/camaras.py lista`
+
+| Variable de `.env` | Por defecto | Uso |
+|---|---|---|
+| `CAMARAS_CARPETA` | Vacía: desactivado | Carpeta del servidor que contiene `entrada`. El backend la ve como `/camaras`, en `CAMARAS_DIR` |
+| `CAMARAS_MAX_GB` | 10 | Espacio de todas las cámaras. Al 80 % avisa por correo a los superadministradores |
+| `CAMARAS_LIMPIEZA_SIMULADA` | `true` | La limpieza diaria solo registra lo que borraría |
+
+**La limpieza empieza en simulación.** Se hace a las 00:30 y deja todo lo de hoy y ayer, una imagen por hora hasta los 8 días y cinco al día hasta el año. Para activarla:
+
+1.  Unos días después, revisar qué borraría, día a día: `docker compose exec backend python scripts/camaras.py simular-limpieza`
+2.  Si es lo esperado, poner `CAMARAS_LIMPIEZA_SIMULADA=false` en el `.env` y ejecutar `docker compose up -d backend`.
+
+> **El límite de espacio borra de verdad, también en simulación.** Al llegar a `CAMARAS_MAX_GB` elimina las imágenes más antiguas, salvo las de las últimas 24 horas. Con dos cámaras se acumulan unos 0,9 GB al día: hay unos 10 días para revisar la simulación.
+
+Las imágenes **no entran en los backups**; la ficha de cada cámara, sí. Para desactivarlo todo, vaciar `CAMARAS_CARPETA` y volver a levantar el backend. Las imágenes se quedan en su carpeta.
 
 ## Backups
 

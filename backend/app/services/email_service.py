@@ -282,6 +282,22 @@ class EmailService:
         }
 
     @staticmethod
+    async def enviar_aviso_espacio_camaras(email: str, usado_gb: float, maximo_gb: float) -> None:
+        """Avisa a un superadministrador de que las imágenes de las cámaras se acercan a su límite"""
+        cuerpo_html = f"""
+        <html>
+            <body>
+                <h2>Las cámaras están llenando su espacio</h2>
+                <p>Sus imágenes ocupan {usado_gb:.1f} GB de los {maximo_gb:.1f} GB que tienen reservados en el servidor.</p>
+                <p>Al llegar al máximo se borrarán las más antiguas.</p>
+                <p>Si la limpieza diaria sigue en simulación, revísala y actívala.
+                   Si ya está activa, baja la calidad de las fotos en las cámaras.</p>
+            </body>
+        </html>
+        """
+        await EmailService._enviar_email(email, "Las cámaras están llenando su espacio - PiarAPP", cuerpo_html)
+
+    @staticmethod
     async def _enviar_email(destinatario: str, asunto: str, cuerpo_html: str) -> None:
         """Envía con el servidor configurado. Lanza ErrorEmail si no sale."""
         with SessionLocal() as db:

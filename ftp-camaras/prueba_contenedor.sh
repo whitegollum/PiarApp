@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Prueba el contenedor tal como se despliega: alta, subida por los dos modos pasivos y nada más que subir.
+# Prueba el contenedor como se despliega: alta, subida por los dos modos pasivos y nada más que subir.
+# Solo cambian los puertos pasivos, 20000-20019 en vez de 50000-50019. Linux da los de producción a conexiones
+# salientes, y una del propio ejecutor de CI podía ocupar alguno. Los 20000 quedan fuera de ese rango (32768-60999).
 # La usa CI. Necesita Docker, curl y sudo, y el puerto 21 libre: no lanzarla en producción.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -7,21 +9,24 @@ raiz=$(mktemp -d)
 chmod 755 "$raiz"
 export FTP_IP_PUBLICA=127.0.0.1 FTP_MIN_LIBRE_GB=0 CAMARAS_ENTRADA="$raiz/entrada" FTP_CONFIG="$raiz/ftp"
 export COMPOSE_PROJECT_NAME=piarapp-ftp-prueba
-trap 'docker compose logs ftp || true; docker compose down || true; sudo rm -rf "$raiz"' EXIT
+compose() { docker compose --project-directory . -f "$raiz/docker-compose.yml" "$@"; }
+trap 'compose logs ftp || true; compose down || true; sudo rm -rf "$raiz"' EXIT
 fallo() { echo "FALLO: $1" >&2; exit 1; }
 
+# Se parte del archivo de producción para probar todo lo demás tal cual: el rango va en la variable y,
+# dos veces, en los puertos publicados
+sed 's/50000-50019/20000-20019/g' docker-compose.yml > "$raiz/docker-compose.yml"
+[ "$(grep -o '20000-20019' "$raiz/docker-compose.yml" | wc -l)" -eq 3 ] || fallo "han cambiado los puertos pasivos de docker-compose.yml"
+
 sudo install -d -o 10001 -g 10001 -m 750 "$CAMARAS_ENTRADA" "$FTP_CONFIG"
-docker compose build ftp
-clave=$(docker compose run --rm alta 1 | sed -n 's/^Contraseña: *//p')
+compose build ftp
+clave=$(compose run --rm alta 1 | sed -n 's/^Contraseña: *//p')
 [ -n "$clave" ] || fallo "el alta no ha dado contraseña"
-# Linux usa también estos puertos para conexiones salientes. Reservarlos no libera los que ya estén en uso
-sudo sysctl -w net.ipv4.ip_local_reserved_ports=50000-50019
-for intento in 1 2 3 4 5 6; do
-  # Si un arranque falla por un puerto ocupado, Docker puede volver a arrancar ese contenedor sin publicarlos
-  docker compose up -d --wait --force-recreate ftp && break
-  [ "$intento" -lt 6 ] || fallo "el contenedor no arranca"
-  sleep 15
-done
+if ! compose up -d --wait ftp; then
+  echo "Rango de puertos salientes: $(cat /proc/sys/net/ipv4/ip_local_port_range). Quién usa los de la prueba:"
+  sudo ss -tanp '( sport = :21 or ( sport >= :20000 and sport <= :20019 ) )' || true
+  fallo "el contenedor no arranca"
+fi
 
 head -c 300000 /dev/urandom > "$raiz/foto.jpg"
 curl -sS --max-time 20 -u "camara1:$clave" -T "$raiz/foto.jpg" ftp://127.0.0.1/1/foto.jpg
@@ -33,9 +38,9 @@ subidas=$(sudo find "$CAMARAS_ENTRADA/1" -name '*.jpg' -size 300000c | wc -l)
 curl -s --max-time 20 -u "camara1:$clave" ftp://127.0.0.1/1/ && fallo "ha dejado listar"
 curl -s --max-time 20 -u "camara1:$clave" ftp://127.0.0.1/1/foto.jpg -o /dev/null && fallo "ha dejado descargar"
 curl -s --max-time 20 -u "camara1:$clave" -T "$raiz/foto.jpg" ftp://127.0.0.1/2/foto.jpg && fallo "ha dejado subir a la otra cámara"
-[ "$(docker inspect -f '{{.Config.User}}' "$(docker compose ps -q ftp)")" = "10001:10001" ] || fallo "tiene privilegios"
+[ "$(docker inspect -f '{{.Config.User}}' "$(compose ps -q ftp)")" = "10001:10001" ] || fallo "tiene privilegios"
 
 antes=$(date +%s)
-docker compose stop ftp
+compose stop ftp
 [ $(($(date +%s) - antes)) -lt 8 ] || fallo "no atiende la orden de parar"
 echo "Contenedor correcto"

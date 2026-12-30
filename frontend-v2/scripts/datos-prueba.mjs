@@ -35,6 +35,10 @@ const t = await api('POST', `${c}/tareas-comunitarias`, { titulo: 'Segar la pist
 await api('POST', `${c}/tareas-comunitarias/${t.id}/inscribirse`, null, p)
 await api('POST', `${c}/tareas-comunitarias/${t.id}/aprobar`, null, a)
 await api('POST', `${c}/tareas-comunitarias`, { titulo: 'Pintar la mesa de montaje', puntos: 20, prioridad: 'media' }, a)
-await api('POST', `${c}/canales/1/ocupar`, null, p)
-await api('POST', `${c}/canales/1/vuelo`, null, p)
+// Un digital en vuelo en el 4 y un invitado analógico en el 7: con unas gafas u otras interfieren canales distintos
+await api('POST', `${c}/canales/4/ocupar`, { tecnologia: 'digital' }, p)
+await api('POST', `${c}/canales/4/vuelo`, null, p)
+const { token_qr } = await api('GET', `${c}/qr-invitado`, null, a)
+const { token } = await api('POST', '/invitados/unirse', { token_qr, nombre: 'Luis' })
+await api('POST', `/invitados/${token}/clubes/${club.id}/canales/7/ocupar`, { tecnologia: 'analogico' })
 console.log(`Listo: ${URL_BASE}/clubes/${club.id}`)

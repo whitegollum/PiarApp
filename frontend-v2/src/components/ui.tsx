@@ -18,8 +18,8 @@ export function Redondo({ i: I, l, on, to, p, gira }: { i: LucideIcon; l: string
 export function Seg<T extends string>({ v, on, o }: { v: T; on: (v: T) => void; o: [T, string][] }) {
   return <div className="seg">{o.map(([k, l]) => <button key={k} type="button" aria-pressed={v === k} className={v === k ? 'on' : ''} onClick={() => on(k)}>{l}</button>)}</div>
 }
-export function Chips<T extends string>({ v, on, o }: { v: T; on: (v: T) => void; o: [T, string][] }) {
-  return <div className="chips">{o.map(([k, l]) => <button key={k} type="button" aria-pressed={v === k} className={`chip${v === k ? ' on' : ''}`} onClick={() => on(k)}>{l}</button>)}</div>
+export function Chips<T extends string>({ v, on, o, sin }: { v: T | null; on: (v: T) => void; o: [T, string][]; sin?: (v: T) => boolean }) {
+  return <div className="chips">{o.map(([k, l]) => <button key={k} type="button" aria-pressed={v === k} className={`chip${v === k ? ' on' : ''}`} disabled={sin?.(k)} onClick={() => on(k)}>{l}</button>)}</div>
 }
 export function Fila({ i: I, t, d, to, on, fin }: { i: LucideIcon; t: ReactNode; d?: ReactNode; to?: string; on?: () => void; fin?: ReactNode }) {
   const c = <><span className="sq"><I size={20} /></span><span className="t"><b>{t}</b>{d && <span className="mute sm">{d}</span>}</span>{fin}</>

@@ -110,7 +110,7 @@ Cada cámara tiene su usuario, `camara1` o `camara2`, y solo puede subir a su ca
 - Proyecto Compose `piarapp-ftp`, en `ftp-camaras/docker-compose.yml`. Desplegar PiarApp no lo para (`CAM-5`).
 - Red propia, sin conexión con `piar-network`: no alcanza PostgreSQL ni la API.
 - Usuario sin privilegios, sistema de archivos de solo lectura salvo la entrada, y memoria limitada.
-- Puertos publicados: 21 y 50000-50019. En modo pasivo hay que anunciar la dirección pública del VPS, que va en la variable `FTP_IP_PUBLICA`.
+- Puertos publicados: 21 y 50000-50019. En modo pasivo hay que anunciar la dirección pública del VPS, que va en la variable `FTP_IP_PUBLICA`. Los puertos pasivos se reservan en el VPS (`ip_local_reserved_ports`): Linux también los usa para conexiones salientes, y con uno ocupado el contenedor no arranca.
 
 ## Recogida por URL
 

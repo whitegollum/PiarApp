@@ -14,7 +14,13 @@ sudo install -d -o 10001 -g 10001 -m 750 "$CAMARAS_ENTRADA" "$FTP_CONFIG"
 docker compose build ftp
 clave=$(docker compose run --rm alta 1 | sed -n 's/^Contraseña: *//p')
 [ -n "$clave" ] || fallo "el alta no ha dado contraseña"
-docker compose up -d --wait ftp
+# Linux usa también estos puertos para conexiones salientes. Reservarlos no libera los que ya estén en uso
+sudo sysctl -w net.ipv4.ip_local_reserved_ports=50000-50019
+for intento in 1 2 3 4 5 6; do
+  docker compose up -d --wait ftp && break
+  [ "$intento" -lt 6 ] || fallo "el contenedor no arranca"
+  sleep 15
+done
 
 head -c 300000 /dev/urandom > "$raiz/foto.jpg"
 curl -sS --max-time 20 -u "camara1:$clave" -T "$raiz/foto.jpg" ftp://127.0.0.1/1/foto.jpg

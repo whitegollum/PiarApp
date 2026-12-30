@@ -48,7 +48,7 @@ function refrescar(): Promise<boolean> {
   return refrescando
 }
 
-interface Opciones { publico?: boolean; reintento?: boolean; espera?: number }
+interface Opciones { publico?: boolean; reintento?: boolean; espera?: number; senal?: AbortSignal }
 
 async function pedir(metodo: string, ruta: string, datos?: unknown, op: Opciones = {}): Promise<Response> {
   const headers: Record<string, string> = {}
@@ -58,7 +58,7 @@ async function pedir(metodo: string, ruta: string, datos?: unknown, op: Opciones
   if (datos !== undefined && !esForm) headers['Content-Type'] = 'application/json'
   let r: Response
   try {
-    r = await fetch(API + ruta, { method: metodo, headers, body: datos === undefined ? undefined : esForm ? datos as FormData : JSON.stringify(datos), signal: AbortSignal.timeout(op.espera ?? (esForm ? 60000 : 20000)) })
+    r = await fetch(API + ruta, { method: metodo, headers, body: datos === undefined ? undefined : esForm ? datos as FormData : JSON.stringify(datos), signal: op.senal ?? AbortSignal.timeout(op.espera ?? (esForm ? 60000 : 20000)) })
   } catch (e) {
     // El backend actual deja colgadas las peticiones que no superan su validación
     if (e instanceof DOMException && e.name === 'TimeoutError') throw new ApiError('El servidor no ha respondido. Revisa los datos e inténtalo de nuevo.', 0)
@@ -81,6 +81,23 @@ export const api = {
   patch: <T = unknown>(ruta: string, datos: unknown, op?: Opciones) => json<T>('PATCH', ruta, datos, op),
   del: <T = unknown>(ruta: string) => json<T>('DELETE', ruta),
   blob: async (ruta: string) => (await pedir('GET', ruta)).blob(),
+  /** Un archivo con la hora que le da el servidor. La espera cuenta también la descarga, y se puede cancelar. */
+  async archivo(ruta: string, { espera = 60000, senal }: { espera?: number; senal?: AbortSignal } = {}): Promise<{ blob: Blob; fecha: Date }> {
+    const corte = new AbortController(), cortar = () => corte.abort()
+    let agotado = false
+    const reloj = setTimeout(() => { agotado = true; cortar() }, espera)
+    senal?.addEventListener('abort', cortar)
+    try {
+      const r = await pedir('GET', ruta, undefined, { senal: corte.signal })
+      return { blob: await r.blob(), fecha: new Date(r.headers.get('Last-Modified') ?? NaN) }
+    } catch (e) {
+      if (agotado) throw new ApiError('La descarga ha tardado demasiado. Inténtalo con mejor cobertura.', 0)
+      throw e instanceof ApiError ? e : new ApiError('Se ha cortado la descarga.', 0)
+    } finally {
+      clearTimeout(reloj)
+      senal?.removeEventListener('abort', cortar)
+    }
+  },
   async subirImagen(archivo: File) {
     const f = new FormData()
     f.append('file', archivo)

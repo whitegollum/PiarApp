@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { CalendarDays, House, LayoutGrid, Radio, User, Wrench } from 'lucide-react'
 import { Hocico } from './Pig'
 
-const EN_MAS = ['mas', 'miembros', 'noticias', 'productos', 'documentacion', 'asistente', 'alertas', 'premios', 'editar']
+const EN_MAS = ['mas', 'miembros', 'noticias', 'productos', 'documentacion', 'asistente', 'alertas', 'premios', 'editar', 'webcams']
 
 /** Contenido más barra de navegación. Fuera de un club recuerda el último visitado. */
 export function Marco({ children }: { children: ReactNode }) {

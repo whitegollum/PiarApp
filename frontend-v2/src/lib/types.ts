@@ -46,6 +46,9 @@ export interface CamaraRecogida {
   numero: number; nombre: string; tiene_url: boolean; servidor: string | null; recogida_activa: boolean
   recogida_intento_en: string | null; recogida_error: string | null
 }
+export type VistaWebcam = 'reciente' | 'dia' | 'mes' | 'anio'
+export interface Webcam { numero: number; nombre: string; ultima_imagen_en: string | null }
+export interface Webcams { ahora: string; zona_horaria: string; camaras: Webcam[] }
 export interface PruebaRecogida { valida: boolean; bytes: number | null; motivo: string | null }
 export interface Codigo { codigo: string; descripcion?: string | null; fecha_creacion: string }
 export interface Documentacion {

@@ -1,6 +1,6 @@
 # Constitución del proyecto
 
-> **Versión:** 1.1.2 · **Fecha:** 2026-12-30 · **Origen:** arquitectura de PiarApp (commit `b8180d3` y correcciones de seguridad posteriores)
+> **Versión:** 1.1.3 · **Fecha:** 2026-12-30 · **Origen:** arquitectura de PiarApp (commit `b8180d3` y correcciones de seguridad posteriores)
 
 Este documento fija las reglas de arquitectura de un proyecto nuevo a partir de lo aprendido en PiarApp. Se copia a la raíz del repositorio nuevo y manda sobre cualquier otra guía, plan o costumbre. Está escrito para personas y para agentes de código, y no hace falta tener PiarApp delante para aplicarlo.
 
@@ -206,7 +206,7 @@ routes ──► services ──► models ──► database
 - **CFG-3.** Lo que cambia un administrador sin redesplegar (SMTP, copias, textos) va en una tabla de configuración. El orden es fijo: base de datos, después entorno, después valor por defecto.
 - **CFG-4.** Las integraciones son opcionales: sin credenciales, la aplicación arranca y esa función se muestra como no disponible.
 - **CFG-5.** Lo que Vite incrusta (`VITE_*`) es público. Ahí no va ningún secreto.
-- **CFG-6.** Se registra con `logging`, nunca con `print`. Se anotan identificadores, no correos, cuerpos, tokens ni contraseñas. ⚠ Corrige a PiarApp en un punto: al crear una noticia registra el correo de quien la escribe y el texto completo.
+- **CFG-6.** Se registra con `logging`, nunca con `print`. Se anotan identificadores, no correos, cuerpos, tokens ni contraseñas. ⚠ Corrige a PiarApp en el asistente, que registra el principio de cada respuesta y los datos con los que llama a sus herramientas.
 - **CFG-7.** Un `except` solo captura lo que sabe tratar. Capturar `Exception` se limita a las fronteras (manejador global, trabajo programado, integración externa) y siempre registra la traza.
 
 ---

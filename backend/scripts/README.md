@@ -118,3 +118,20 @@ python reset_database.py recrear
 - **ESTOS SCRIPTS SON DESTRUCTIVOS**: Eliminan datos permanentemente
 - Siempre haz backup antes de ejecutarlos en producción
 - Usa `--yes` solo en scripts automatizados donde estés seguro
+
+---
+
+## probar_subida_fotos.py
+
+Prueba la subida de fotos (`POST /api/upload/imagen`) contra un PiarApp en marcha:
+sube JPG, PNG, GIF y WEBP, las descarga y compara, y comprueba que se rechaza lo
+que no debe entrar. Por defecto va a producción y pide el correo y la contraseña.
+
+```bash
+backend/.venv/Scripts/python backend/scripts/probar_subida_fotos.py                 # fotos generadas
+backend/.venv/Scripts/python backend/scripts/probar_subida_fotos.py mi_foto.jpg     # fotos propias, de hasta 5 MB
+backend/.venv/Scripts/python backend/scripts/probar_subida_fotos.py --sin-sesion    # sin cuenta y sin subir nada
+backend/.venv/Scripts/python backend/scripts/probar_subida_fotos.py --servidor http://localhost:8000
+```
+
+Las fotos aceptadas se quedan en el servidor: la API no permite borrarlas.

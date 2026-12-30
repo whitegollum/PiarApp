@@ -220,9 +220,7 @@ Este documento rastrea el progreso histórico y futuro del desarrollo de la plat
 
 
 ## Instrucciones para agentes
-- para cada funcionalidad implementada, debes de modificar la documentación correspondiente (README.md, TESTING_PLAN.md, UX_STANDARDS.md) para reflejar los cambios.
-- para cada endpoint nuevo o modificado, debes de actualizar la documentación de la API (puede ser un archivo aparte o sección en TECHNICAL_REQUIREMENTS.md).
-- debes crear un conjunto de pruebas unitarias y ejecutarlas contra las APIs desarrolladas, documentando los casos de prueba en TESTING_PLAN.md.
+Están en [CLAUDE.md](../CLAUDE.md) y en [especificaciones/README.md](especificaciones/README.md). Una fase o una idea de esta lista no es una especificación aprobada.
 
 ---
 **Documento Vivo** - Actualizar al completar cada hito.

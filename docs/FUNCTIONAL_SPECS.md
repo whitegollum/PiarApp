@@ -1,6 +1,6 @@
 # Especificaciones Funcionales - PiarApp
 
-Este documento describe detalladamente las funcionalidades del sistema
+> **⚠ No describe lo que PiarApp hace hoy.** Mezcla lo construido con ideas que nunca se hicieron. Por ejemplo, las juntas no existen, las votaciones no tienen más que una ruta vacía y los roles de club son dos, `administrador` y `socio`. Para lo que existe, mira el código y las pruebas; para lo nuevo, las [especificaciones](especificaciones/README.md). Cada sección se corrige cuando se trabaja en su área.
 
 
 # Especificación Funcional - Plataforma de Gestión de Clubes de Aeromodelismo

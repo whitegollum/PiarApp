@@ -53,9 +53,12 @@ Este documento centraliza el estado actual y las bases del proyecto. Sirve como 
 | Documento | Enfoque | Cuando usarlo |
 |---|---|---|
 | [README.md](../README.md) | Resumen ejecutivo del producto | Para entender el proyecto en 2 minutos |
-| [FUNCTIONAL_SPECS.md](FUNCTIONAL_SPECS.md) | Requisitos funcionales | Para implementar features y validar alcance |
+| [CONSTITUTION.md](../CONSTITUTION.md) | Reglas de arquitectura, seguridad y trabajo | Antes de cualquier cambio |
+| [especificaciones/](especificaciones/README.md) | Cómo se especifica, e índice de funciones con su estado | Antes de construir algo nuevo |
+| [PLAN_CONSTITUCION.md](PLAN_CONSTITUCION.md) | Lo que falta para cumplir la constitución, y excepciones | Para elegir deuda técnica o revisar una regla |
+| [FUNCTIONAL_SPECS.md](FUNCTIONAL_SPECS.md) | Descripción funcional antigua, con ideas sin construir | Como contexto. Hay que contrastarla con el código |
 | [TECHNICAL_REQUIREMENTS.md](TECHNICAL_REQUIREMENTS.md) | Arquitectura y modelo de datos | Para cambios estructurales o integraciones |
-| [frontend/UX_STANDARDS.md](../frontend/UX_STANDARDS.md) | Reglas UX/UI | Para crear o ajustar pantallas |
+| [UX_STANDARDS.md](UX_STANDARDS.md) | Reglas UX/UI | Para crear o ajustar pantallas |
 | [TESTING_PLAN.md](TESTING_PLAN.md) | Plan de pruebas | Para verificar releases |
 | [DEVELOPMENT_PHASES.md](DEVELOPMENT_PHASES.md) | Roadmap historico | Para contexto de largo plazo |
 
@@ -63,19 +66,12 @@ Este documento centraliza el estado actual y las bases del proyecto. Sirve como 
 
 ## Guia para agentes
 
-### Antes de tocar codigo
-- Revisar alcance funcional en [FUNCTIONAL_SPECS.md](FUNCTIONAL_SPECS.md).
-- Confirmar reglas de UI en [frontend/UX_STANDARDS.md](../frontend/UX_STANDARDS.md).
-- Validar impactos de datos en [TECHNICAL_REQUIREMENTS.md](TECHNICAL_REQUIREMENTS.md).
-
-### Durante el trabajo
-- Mantener consistencia con roles y permisos ya definidos.
-- Preferir cambios incrementales y faciles de probar.
+El proceso está en [especificaciones/README.md](especificaciones/README.md), y el resumen para agentes, en [CLAUDE.md](../CLAUDE.md).
 
 ### Al cerrar una tarea
-- Actualizar el estado en esta documentacion.
-- Actualizar avance en las fases: [DEVELOPMENT_PHASES.md](DEVELOPMENT_PHASES.md)
+- Actualizar el estado en esta documentación, en las [fases](DEVELOPMENT_PHASES.md) y en el [índice de especificaciones](especificaciones/README.md#índice).
 - Agregar o ajustar pruebas en [TESTING_PLAN.md](TESTING_PLAN.md).
+- Si cambia la API, actualizar [TECHNICAL_REQUIREMENTS.md](TECHNICAL_REQUIREMENTS.md).
 
 ---
 
@@ -83,7 +79,10 @@ Este documento centraliza el estado actual y las bases del proyecto. Sirve como 
 
 ```
 piarApp/
+├── CONSTITUTION.md
+├── CLAUDE.md
 ├── docs/
+│   ├── especificaciones/
 │   ├── DOCUMENTATION.md
 │   ├── FUNCTIONAL_SPECS.md
 │   ├── TECHNICAL_REQUIREMENTS.md

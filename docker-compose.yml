@@ -52,6 +52,8 @@ services:
       - CAMARAS_DIR=${CAMARAS_CARPETA:+/camaras}
       - CAMARAS_MAX_GB=${CAMARAS_MAX_GB:-10}
       - CAMARAS_LIMPIEZA_SIMULADA=${CAMARAS_LIMPIEZA_SIMULADA:-true}
+      - CAMARAS_CLAVE_CIFRADO=${CAMARAS_CLAVE_CIFRADO:-}
+      - CAMARAS_REDES_PERMITIDAS=${CAMARAS_REDES_PERMITIDAS:-}
     volumes:
       - piar_data:/app/data
       - piar_uploads:/app/uploads

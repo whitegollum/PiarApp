@@ -193,6 +193,28 @@ PiarApp recoge cada 20 segundos lo que deja el servidor FTP, comprueba que es un
 
 > **El límite de espacio borra de verdad, también en simulación.** Al llegar a `CAMARAS_MAX_GB` elimina las imágenes más antiguas, salvo las de las últimas 24 horas. Con dos cámaras se acumulan unos 0,9 GB al día: hay unos 10 días para revisar la simulación.
 
+### Recogida por URL
+
+Para una cámara que no puede enviar por FTP: PiarApp le pide una foto cada minuto. Es opcional.
+
+1.  Generar la clave con la que se cifran las direcciones, que suelen llevar la contraseña de la cámara:
+
+    ```bash
+    docker compose exec backend python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    ```
+
+2.  Añadirla al `.env` y ejecutar `docker compose up -d backend`.
+3.  Desplegar la versión 2 del frontal. En **Configuración → Campo → Recogida de imágenes**, escribir la dirección de la foto, **Probar**, **Guardar** y activar la recogida.
+
+| Variable de `.env` | Por defecto | Uso |
+|---|---|---|
+| `CAMARAS_CLAVE_CIFRADO` | Vacía: no se puede configurar | **Guárdala fuera del servidor.** Sin ella, las direcciones de un backup no se pueden leer y hay que volver a escribirlas |
+| `CAMARAS_REDES_PERMITIDAS` | Vacía | Solo con VPN: la red de las cámaras, por ejemplo `10.8.0.0/24`. Varias, separadas por comas. **No pongas la red de Docker** |
+
+La cámara tiene que ser accesible desde el servidor, con IP pública o por VPN. No se admiten direcciones internas, redirecciones ni certificados `https` no válidos. Con `http`, la clave de la cámara viaja sin cifrar.
+
+### Animaciones y copias
+
 **Animaciones.** PiarApp prepara con `ffmpeg` un vídeo del último día cada 50 minutos, y los del mes y el año después de la limpieza de las 00:30. El primer día solo existe el del día. Se guardan en `animaciones/<cámara>/` y cuentan para el límite de espacio. Si una falla, se sigue dando la anterior y el motivo queda en `docker compose logs backend`.
 
 Las imágenes **no entran en los backups**; la ficha de cada cámara, sí. Para desactivarlo todo, vaciar `CAMARAS_CARPETA` y volver a levantar el backend. Las imágenes se quedan en su carpeta.

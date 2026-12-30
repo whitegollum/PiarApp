@@ -405,7 +405,7 @@ def test_la_ficha_entra_en_la_copia_y_las_imagenes_no(db, raiz, camara):
 
 
 @pytest.mark.parametrize("carpeta, programadas", [
-    ("", set()), ("/camaras", {"camaras_archivar", "camaras_espacio", "camaras_limpieza", "camaras_animacion_dia"})])
+    ("", set()), ("/camaras", {"camaras_archivar", "camaras_espacio", "camaras_limpieza", "camaras_animacion_dia", "camaras_recoger"})])
 def test_sin_carpeta_no_se_programa_nada(monkeypatch, carpeta, programadas):
     """CAM-28."""
     monkeypatch.setattr(settings, "camaras_dir", carpeta)

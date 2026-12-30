@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     camaras_dir: str = ""
     camaras_max_gb: float = 10
     camaras_limpieza_simulada: bool = True  # la limpieza diaria solo registra lo que borraría
+    camaras_clave_cifrado: str = ""  # sin ella no se puede configurar la recogida por URL
+    camaras_redes_permitidas: str = ""  # redes internas a las que puede llegar la recogida, separadas por comas
     
     # Autenticación
     two_factor_enabled: bool = False

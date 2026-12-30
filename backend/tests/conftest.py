@@ -19,6 +19,8 @@ os.environ.update({
     "SECRET_KEY": "solo-para-pruebas",
     "SMTP_SERVER": "",
     "CAMARAS_DIR": "",
+    "CAMARAS_CLAVE_CIFRADO": "",
+    "CAMARAS_REDES_PERMITIDAS": "",
     "CAMARAS_LIMPIEZA_SIMULADA": "true",
     "OPENAI_API_KEY": "",
 })

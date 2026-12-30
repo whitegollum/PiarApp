@@ -4,6 +4,7 @@ Los vídeos los crea animaciones_service.
 Requisitos y diseño: docs/especificaciones/webcams-requisitos.md y webcams-diseno-tecnico.md
 
     CAMARAS_DIR/entrada/<n>/<hora UTC>-<aleatorio>.jpg    lo que deja el servidor FTP
+    CAMARAS_DIR/recogida/<n>/...                          lo que trae recogida_service, con los mismos nombres
     CAMARAS_DIR/archivo/<n>/AAAA/MM/DD/HHMM.jpg           lo comprobado, una por minuto, en UTC
 """
 import asyncio
@@ -84,6 +85,10 @@ def ruta_archivo(numero: int, instante: datetime) -> Path:
     return _raiz() / "archivo" / str(numero) / f"{instante.astimezone(timezone.utc):%Y/%m/%d/%H%M}.jpg"
 
 
+def carpeta_recogida(numero: int) -> Path:
+    return _raiz() / "recogida" / str(numero)
+
+
 def carpeta_animaciones(numero: int) -> Path:
     return _raiz() / "animaciones" / str(numero)
 
@@ -91,7 +96,7 @@ def carpeta_animaciones(numero: int) -> Path:
 def _hora_de_llegada(archivo: Path) -> datetime:
     nombre = _NOMBRE_ENTRADA.fullmatch(archivo.name)
     if not nombre:
-        raise ImagenNoValida("no la ha dejado el servidor FTP")
+        raise ImagenNoValida("tiene un nombre que no es nuestro")
     try:
         return datetime.strptime(nombre[1], "%Y%m%dT%H%M%S%f").replace(tzinfo=timezone.utc)
     except ValueError as error:
@@ -122,7 +127,8 @@ def archivar(db: Session) -> int:
         for numero in numeros:
             try:
                 ultima = None
-                for archivo in sorted((raiz / "entrada" / str(numero)).glob("*.jpg")):
+                pendientes = [*(raiz / "entrada" / str(numero)).glob("*.jpg"), *carpeta_recogida(numero).glob("*.jpg")]
+                for archivo in sorted(pendientes, key=lambda p: p.name):  # el nombre empieza por la hora
                     try:
                         llegada = _archivar_una(numero, archivo)
                     except ImagenNoValida as motivo:

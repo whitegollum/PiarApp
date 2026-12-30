@@ -1092,7 +1092,7 @@ Sistema de visualización de cámaras RTSP/HLS en tiempo real integrado en la p�
 
 ## 1.14 Archivo de imágenes de las cámaras
 
-Aparte del vídeo en directo, un club puede tener hasta dos cámaras que envían una foto por minuto. **PiarApp guarda esas imágenes hasta un año.**
+Aparte del vídeo en directo, PiarApp admite hasta dos cámaras que envían una foto por minuto, o a las que se la pide. **PiarApp guarda esas imágenes hasta un año.**
 
 | Antigüedad | Qué se conserva |
 |---|---|
@@ -1105,6 +1105,7 @@ Así queda con la limpieza diaria activada. Recién instalada solo simula, y no 
 - **Qué se puede obtener:** la imagen más reciente, con su hora, y tres animaciones en vídeo: último día, último mes y último año.
 - **Quién:** los socios activos del club, con sesión. No hay direcciones públicas.
 - **Cómo:** `GET /api/clubes/{club_id}/camaras/{numero}/imagen?vista=reciente|dia|mes|anio`. **Todavía no hay pantalla** en ninguno de los dos frontales.
+- **Recogida por URL:** para las cámaras que no envían, un administrador del club escribe la dirección de la foto en la versión 2, en Configuración → Campo. Se guarda cifrada y no se vuelve a enseñar.
 - **Copia de seguridad:** no incluye las imágenes ni las animaciones.
 
 La puesta en marcha está en [DEPLOYMENT.md](DEPLOYMENT.md).

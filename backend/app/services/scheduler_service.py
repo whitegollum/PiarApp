@@ -89,6 +89,7 @@ class SchedulerService:
         """Tareas de las cámaras. Si coinciden, esperan unas a otras."""
         for funcion, trigger, id, nombre, margen in (
             (cls._job_archivar_camaras, IntervalTrigger(seconds=20), 'camaras_archivar', 'Archivado de imágenes de las cámaras', 20),
+            (cls._job_recoger_camaras, CronTrigger(minute='*'), 'camaras_recoger', 'Recogida por URL de las cámaras', 30),
             (cls._job_espacio_camaras, CronTrigger(minute=15), 'camaras_espacio', 'Control del espacio de las cámaras', 1800),
             (cls._job_limpiar_camaras, CronTrigger(hour=0, minute=30), 'camaras_limpieza', 'Limpieza diaria de las cámaras', 3600),
             # Menos de una hora, para que con lo que tarda en crearse no llegue a llevar más de una hora de retraso
@@ -106,6 +107,11 @@ class SchedulerService:
     def _job_archivar_camaras(cls):
         from app.services import camaras_service
         cls._con_sesion("archivar las imágenes de las cámaras", camaras_service.archivar)
+
+    @classmethod
+    def _job_recoger_camaras(cls):
+        from app.services import recogida_service
+        cls._con_sesion("recoger las imágenes de las cámaras", recogida_service.recoger)
 
     @classmethod
     def _job_espacio_camaras(cls):

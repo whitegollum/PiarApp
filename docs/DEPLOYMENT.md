@@ -51,7 +51,14 @@ Antes de levantar los servicios hay que proporcionar los valores de configuraci�
 En `docker-compose.yml` encontrarás un apartado `environment:` para cada servicio. Los campos más importantes son:
 
 - `SECRET_KEY` (backend)
-  - Se utiliza para firmar las cookies JWT y otras operaciones criptográficas. Puede generarse con `python -c "import secrets; print(secrets.token_urlsafe())"`.
+  - Firma las sesiones: quien la conoce puede entrar como cualquier persona. Se genera con `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+  - Con PostgreSQL, la API **no arranca** si está vacía, si es una de las publicadas en el repositorio o si tiene menos de 32 caracteres. Con SQLite solo avisa en el registro.
+  - Cambiarla cierra todas las sesiones una vez. No afecta a nada más.
+  - Antes de desplegar, se puede comprobar la clave en uso sin mostrarla. Tiene que decir `CORRECTA`:
+
+    ```bash
+    docker compose exec backend python -c "from app.utils.security import problema_de_clave; from app.config import settings; print(problema_de_clave(settings.secret_key) or 'CORRECTA')"
+    ```
 - `DATABASE_URL` (backend)
   - Cadena de conexión de la base de datos. En Docker/producción apunta a PostgreSQL:
     `postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}`.
@@ -245,6 +252,8 @@ restauración recarga los datos sin necesidad de reiniciar el servidor.
 
 ## Solución de Problemas
 
+-   **El backend se reinicia sin parar y el registro dice `SECRET_KEY`:** la clave no es segura.
+    Pon una propia en `.env` y repite `docker compose up -d`.
 -   **Backend no arranca / espera a la BD:** Comprueba que el servicio `postgres` está
     `healthy` (`docker compose ps`) y que las credenciales de `DATABASE_URL` coinciden
     con `POSTGRES_USER`/`POSTGRES_PASSWORD`/`POSTGRES_DB`.

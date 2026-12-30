@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/piar.db"
     
     # Seguridad
-    secret_key: str = "tu-clave-secreta-aqui"
+    secret_key: str = ""  # firma las sesiones; al arrancar se comprueba que sea propia
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7

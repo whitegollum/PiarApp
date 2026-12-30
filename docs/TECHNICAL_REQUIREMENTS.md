@@ -1232,7 +1232,7 @@ DATABASE_URL=sqlite:///./test.db  # Fase 1
 # DATABASE_URL=postgresql://user:password@localhost/piar_db  # Fase 2
 
 # Security
-SECRET_KEY=tu_clave_secreta_super_segura_aqui
+SECRET_KEY=  # obligatoria con PostgreSQL; ver DEPLOYMENT.md
 ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=60
 REFRESH_TOKEN_EXPIRE_DAYS=7

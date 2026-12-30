@@ -22,9 +22,11 @@ PiarApp es la aplicacion de la Asociacion Cerdos Voladores para gestionar su cam
 
 ## Documentación
 - Vision, estado y bases del proyecto: [DOCUMENTATION.md](docs/DOCUMENTATION.md)
-- Especificacion funcional detallada: [FUNCTIONAL_SPECS.md](docs/FUNCTIONAL_SPECS.md)
+- Reglas del proyecto: [CONSTITUTION.md](CONSTITUTION.md)
+- Cómo se especifica y qué hay en marcha: [especificaciones](docs/especificaciones/README.md)
+- Descripción funcional antigua (incluye ideas sin construir): [FUNCTIONAL_SPECS.md](docs/FUNCTIONAL_SPECS.md)
 - Requisitos tecnicos y arquitectura: [TECHNICAL_REQUIREMENTS.md](docs/TECHNICAL_REQUIREMENTS.md)
-- Estandares de UX/UI: [frontend/UX_STANDARDS.md](frontend/UX_STANDARDS.md)
+- Estandares de UX/UI: [UX_STANDARDS.md](docs/UX_STANDARDS.md)
 - Plan de pruebas: [TESTING_PLAN.md](docs/TESTING_PLAN.md)
 - Roadmap e historial de fases: [DEVELOPMENT_PHASES.md](docs/DEVELOPMENT_PHASES.md)
 - Guía de despliegue y Docker: [DEPLOYMENT.md](docs/DEPLOYMENT.md)

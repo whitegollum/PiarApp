@@ -1,8 +1,10 @@
 # Constitución del proyecto
 
-> **Versión:** 1.1.1 · **Fecha:** 2026-12-29 · **Origen:** arquitectura de PiarApp (commit `b8180d3` y correcciones de seguridad posteriores)
+> **Versión:** 1.1.2 · **Fecha:** 2026-12-30 · **Origen:** arquitectura de PiarApp (commit `b8180d3` y correcciones de seguridad posteriores)
 
 Este documento fija las reglas de arquitectura de un proyecto nuevo a partir de lo aprendido en PiarApp. Se copia a la raíz del repositorio nuevo y manda sobre cualquier otra guía, plan o costumbre. Está escrito para personas y para agentes de código, y no hace falta tener PiarApp delante para aplicarlo.
+
+También rige en PiarApp. Lo que le falta por cumplir y sus excepciones están en [docs/PLAN_CONSTITUCION.md](docs/PLAN_CONSTITUCION.md).
 
 **Cómo leerlo**
 
@@ -61,9 +63,9 @@ En el resto del documento, «organización» y `org_id` equivalen al club y a `c
 
 - **TEC-1.** Las versiones de PiarApp no se copian a ciegas: el proyecto nuevo DEBE empezar con versiones estables con soporte y fijarlas (versiones exactas en Python, `package-lock.json` y `npm ci` en Node).
 - **TEC-2.** NO DEBE haber dependencias sin uso. ⚠ Corrige a PiarApp: su frontal clásico instala Redux, Dexie, Axios y Tailwind sin usarlos.
-- **TEC-3.** Las dependencias de pruebas DEBERÍAN ir separadas de las de producción. ⚠ Corrige a PiarApp.
+- **TEC-3.** Las dependencias de pruebas DEBERÍAN ir separadas de las de producción.
 - **TEC-4.** No se añade gestor de estado, librería de componentes ni framework CSS mientras basten contexto, *hooks* y CSS propio.
-- **TEC-5.** Las versiones de Python y Node DEBEN fijarse en el repositorio y ser las mismas en local, CI y Docker. ⚠ Corrige a PiarApp.
+- **TEC-5.** Las versiones de Python y Node DEBEN fijarse en el repositorio y ser las mismas en local, CI y Docker.
 
 ---
 
@@ -118,7 +120,7 @@ routes ──► services ──► models ──► database
 
 - **ARQ-1.** Cada funcionalidad es un corte vertical con el mismo nombre en cada capa: `models/tarea.py`, `schemas/tarea.py`, `services/tarea_service.py`, `routes/tareas.py`, `tests/test_tareas.py`.
 - **ARQ-2.** Las rutas NO DEBEN consultar la base de datos. ⚠ Corrige a PiarApp: el módulo de tareas comunitarias separa ruta y servicio, y ese es el modelo; noticias, eventos, clubes y administración consultan desde la ruta.
-- **ARQ-3.** Los servicios reciben la sesión (`db: Session`) como argumento, y comunican los fallos con excepciones de dominio (`NoEncontrado`, `ReglaIncumplida`, `Conflicto`) que `main.py` traduce a HTTP en un solo sitio. ⚠ Corrige a PiarApp, que devuelve `{"error": "texto"}` y decide el código HTTP comparando el texto.
+- **ARQ-3.** Los servicios reciben la sesión (`db: Session`) como argumento, y comunican los fallos con excepciones de dominio (`NoEncontrado`, `ReglaIncumplida`, `Conflicto`) que `main.py` traduce a HTTP en un solo sitio. ⚠ Corrige a PiarApp en las tareas comunitarias, que devuelven `{"error": "texto"}` y deciden el código HTTP comparando el texto. El acceso a Robots ya usa una excepción de dominio.
 - **ARQ-4.** Un caso de uso es una transacción: un `commit` al final, no uno por paso.
 - **ARQ-5.** Un subsistema grande y autónomo PUEDE ser un paquete propio (`app/agent/`) con sus modelos, esquemas, servicio y rutas.
 - **ARQ-6.** Un archivo DEBERÍA dividirse al pasar de unas 400 líneas o al mezclar dos áreas. ⚠ Corrige a PiarApp, con archivos de rutas de unas 1.000 líneas.
@@ -132,9 +134,9 @@ routes ──► services ──► models ──► database
 - **ORG-2.** Toda tabla con datos de una organización DEBE tener `org_id` obligatorio, con clave foránea e índice, o colgar de una que lo tenga.
 - **ORG-3.** La organización va en la ruta: `/api/<organizaciones>/{org_id}/<recurso>/{id}`.
 - **ORG-4.** Toda lectura, edición y borrado DEBE filtrar por `id` **y** `org_id` en la misma consulta. Quien no pertenece a la organización de la URL recibe 403; si pertenece, pero el elemento es de otra, 404. Comprobar el rol en la organización de la URL y luego buscar solo por `id` deja tocar datos ajenos; a PiarApp le pasó con las tareas.
-- **ORG-5.** Los permisos DEBEN estar en un solo módulo, como dependencias de FastAPI: `usuario_actual`, `requiere_miembro`, `requiere_admin`, `requiere_superadmin`. ⚠ Corrige a PiarApp, que repite estas comprobaciones en cada archivo con criterios distintos.
-- **ORG-6.** Solo cuenta la pertenencia con `estado = activo`, también para administradores. ⚠ Corrige a PiarApp: varios permisos de administrador no miran el estado.
-- **ORG-7.** Roles y estados son un `Enum` único, compartido por modelos, esquemas y permisos. Un rol que no se usa no se declara ni se comprueba. ⚠ Corrige a PiarApp, cuya API deja asignar diez roles, como `propietario` o `editor`, que solo parte de los permisos reconoce.
+- **ORG-5.** Los permisos DEBEN estar en un solo módulo, como dependencias de FastAPI: `usuario_actual`, `requiere_miembro`, `requiere_admin`, `requiere_superadmin`. ⚠ Corrige a PiarApp en un punto: `routes/documentacion.py` comprueba por su cuenta quién administra un club.
+- **ORG-6.** Solo cuenta la pertenencia con `estado = activo`, también para administradores.
+- **ORG-7.** Roles y estados son un `Enum` único, compartido por modelos, esquemas y permisos. Un rol que no se usa no se declara ni se comprueba. ⚠ Corrige a PiarApp en los estados, que siguen siendo texto libre comprobado en la ruta. Los roles ya son dos, con un único tipo en los esquemas.
 - **ORG-8.** El superadministrador es un indicador global del usuario, no un rol de organización. Su alcance se define en `requiere_*`, no en cada endpoint.
 - **ORG-9.** Denegar por defecto: todo endpoint exige sesión salvo que esté en una lista explícita de públicos.
 - **ORG-10.** «Solo el autor o un administrador» se comprueba en la API después de verificar la pertenencia. Ocultar el botón no es un permiso.
@@ -150,7 +152,7 @@ routes ──► services ──► models ──► database
 - **API-5.** Códigos: 200 lectura y edición, 201 creación, 204 borrado, 400 regla incumplida, 401 sin sesión válida, 403 sin permiso, 404 no existe o el elemento es de otra organización, 409 conflicto, 422 validación, 500 fallo interno. `HTTPBearer` de FastAPI puede responder 403 cuando falta la sesión: se usa con `auto_error=False` y se devuelve 401. Usar una integración sin configurar es un 400 con un mensaje claro, no un 500. ⚠ Corrige a PiarApp, que responde 200 en casi todas las creaciones y borrados.
 - **API-6.** Los errores son siempre `{"detail": …}`: un texto que se puede enseñar al usuario, o la lista de validación de FastAPI en los 422.
 - **API-7.** El manejador de errores 422 NO DEBE volver a leer el cuerpo de la petición (se queda esperando para siempre) ni registrar los valores recibidos (pueden ser contraseñas).
-- **API-8.** Los errores 500 devuelven un texto genérico; el detalle va solo al registro. ⚠ Corrige a PiarApp, cuyas rutas de administración devuelven el texto de la excepción.
+- **API-8.** Los errores 500 devuelven un texto genérico; el detalle va solo al registro.
 - **API-9.** Todo listado DEBE estar paginado, con límite por defecto y máximo. ⚠ Corrige a PiarApp, donde la mayoría de listados no lo están y ninguno fija un máximo.
 - **API-10.** Las acciones que no son edición de campos son un `POST` con verbo: `/tareas/{id}/aprobar`.
 - **API-11.** Los archivos se devuelven con ruta relativa (`/uploads/…`), nunca con el host interno. ⚠ Corrige a PiarApp.
@@ -192,7 +194,7 @@ routes ──► services ──► models ──► database
 - **SEG-12.** Los documentos personales NO DEBEN servirse como estáticos públicos: se descargan por un endpoint que comprueba que quien pide es el titular o un administrador de una organización común. Los demás miembros solo reciben lo que la interfaz les enseña; los datos personales se vacían en la API, no en la pantalla. ⚠ Corrige a PiarApp, cuyo listado de miembros aún da el email a todo el club.
 - **SEG-13.** Las subidas validan tamaño y contenido real (no solo el `Content-Type` declarado), y se guardan con nombre aleatorio y una extensión elegida por el servidor. Los formatos que pueden llevar código (HTML, SVG) se rechazan, y la carpeta se sirve con `nosniff` y `Content-Security-Policy: sandbox`. A PiarApp se le podía subir una página HTML como si fuera una imagen; con la sesión en `localStorage`, eso permite robarla.
 - **SEG-14.** Las credenciales guardadas en la base de datos (SMTP, OAuth) DEBEN cifrarse y nunca devolverse por la API. ⚠ Corrige a PiarApp, que oculta la contraseña SMTP en las respuestas pero la guarda sin cifrar.
-- **SEG-15.** CORS con lista explícita por entorno, sin IP de desarrollo en el código. ⚠ Corrige a PiarApp, que las lleva en `config.py`. nginx añade `X-Content-Type-Options`, `X-Frame-Options` y `Referrer-Policy`.
+- **SEG-15.** CORS con lista explícita por entorno, sin IP de desarrollo en el código. nginx añade `X-Content-Type-Options`, `X-Frame-Options` y `Referrer-Policy`.
 - **SEG-16.** Los contenedores DEBERÍAN ejecutarse con un usuario sin privilegios. ⚠ Corrige a PiarApp.
 
 ---
@@ -204,7 +206,7 @@ routes ──► services ──► models ──► database
 - **CFG-3.** Lo que cambia un administrador sin redesplegar (SMTP, copias, textos) va en una tabla de configuración. El orden es fijo: base de datos, después entorno, después valor por defecto.
 - **CFG-4.** Las integraciones son opcionales: sin credenciales, la aplicación arranca y esa función se muestra como no disponible.
 - **CFG-5.** Lo que Vite incrusta (`VITE_*`) es público. Ahí no va ningún secreto.
-- **CFG-6.** Se registra con `logging`, nunca con `print`. Se anotan identificadores, no correos, cuerpos, tokens ni contraseñas. ⚠ Corrige a PiarApp en algunos puntos.
+- **CFG-6.** Se registra con `logging`, nunca con `print`. Se anotan identificadores, no correos, cuerpos, tokens ni contraseñas. ⚠ Corrige a PiarApp en un punto: al crear una noticia registra el correo de quien la escribe y el texto completo.
 - **CFG-7.** Un `except` solo captura lo que sabe tratar. Capturar `Exception` se limita a las fronteras (manejador global, trabajo programado, integración externa) y siempre registra la traza.
 
 ---
@@ -255,7 +257,7 @@ Se incluyen solo si la ficha los marca.
 - **OPC-3.** Con más de un proceso, el planificador se ejecuta en uno solo.
 
 **Correo**
-- **OPC-4.** Un único servicio de envío. Los datos del usuario se escapan en el HTML. Un fallo de envío no deshace la operación, pero se registra y el administrador puede verlo y reenviar. ⚠ Corrige a PiarApp, que no escapa los nombres.
+- **OPC-4.** Un único servicio de envío. Los datos del usuario se escapan en el HTML. Un fallo de envío no deshace la operación, pero se registra y el administrador puede verlo y reenviar.
 - **OPC-5.** Los enlaces salen de la URL pública configurada, no de la petición.
 
 **Acceso con Google**
@@ -276,12 +278,12 @@ Se incluyen solo si la ficha los marca.
 ## 12. Pruebas y calidad
 
 - **CAL-1.** Las pruebas de la API recorren HTTP con `httpx.ASGITransport` y una base de datos propia.
-- **CAL-2.** `conftest.py` DEBE fijar el entorno de pruebas antes de importar la aplicación, crear una base aislada, aplicar las migraciones y ofrecer *fixtures* de cliente, usuario y organización. Las pruebas NO DEBEN tocar la base de desarrollo ni depender del orden. ⚠ Corrige a PiarApp, que aísla bien la base, pero repite ayudantes en varios archivos y crea las tablas desde los modelos.
+- **CAL-2.** `conftest.py` DEBE fijar el entorno de pruebas antes de importar la aplicación, crear una base aislada, aplicar las migraciones y ofrecer *fixtures* de cliente, usuario y organización. Las pruebas NO DEBEN tocar la base de desarrollo ni depender del orden. ⚠ Corrige a PiarApp, que aísla la base y aplica las migraciones, pero aún repite ayudantes de registro y acceso en varios archivos.
 - **CAL-3.** Cada recurso nuevo prueba, como mínimo: caso correcto, sin sesión (401), sin permiso (403), datos no válidos (422) y **aislamiento**: un usuario ajeno a la organización (403) y un elemento de otra organización pedido desde la propia (404).
 - **CAL-4.** Un arreglo incluye una prueba que falla sin él.
 - **CAL-5.** `pytest.skip` no se usa para tapar una preparación que falla. Las marcas desconocidas DEBEN dar error (`--strict-markers`): con una marca de un complemento no instalado, `pytest` omite las pruebas sin fallar.
 - **CAL-6.** El frontal prueba sus funciones puras y, como mínimo, el flujo de acceso y el principal del producto.
-- **CAL-7.** CI DEBE ejecutar en cada PR: formato y *lint*, tipos, pruebas de la API, migraciones desde cero, pruebas y compilación del frontal, y escáner de secretos. Sin CI en verde no se integra. ⚠ Corrige a PiarApp, que no tiene CI en el repositorio.
+- **CAL-7.** CI DEBE ejecutar en cada PR: formato y *lint*, tipos, pruebas de la API, migraciones desde cero, pruebas y compilación del frontal, y escáner de secretos. Sin CI en verde no se integra. ⚠ Corrige a PiarApp, cuya CI no comprueba formato, *lint* ni los tipos de Python.
 - **CAL-8.** Una prueba comprueba también que su preparación funcionó, y no acepta una lista vacía como éxito: `all(...)` sobre una lista vacía siempre es cierto.
 
 ---
@@ -311,7 +313,7 @@ Se incluyen solo si la ficha los marca.
 ## 14. Gobierno
 
 - **Prioridad:** esta constitución, después las especificaciones, después los planes, después las preferencias de quien programa o del agente.
-- **Excepciones:** se anotan en la tabla con regla, motivo, responsable y fecha de revisión. Una excepción sin fecha no vale.
+- **Excepciones:** se anotan en la tabla con regla, motivo, responsable y fecha de revisión. Una excepción sin fecha no vale. Las de PiarApp están en [su plan](docs/PLAN_CONSTITUCION.md#excepciones-aceptadas).
 - **Cambios:** por PR propio, actualizando la versión. Mayor si se quita o invierte una regla, menor si se añade, parche si solo se aclara.
 - **Revisión:** cada PR indica qué reglas toca. Quien revisa rechaza los incumplimientos sin excepción registrada.
 
@@ -358,12 +360,13 @@ Se incluyen solo si la ficha los marca.
 
 | Patrón | Dónde |
 |---|---|
-| Ruta fina y servicio | `backend/app/routes/tareas_comunitarias.py` y su servicio (salvo `ARQ-3` y tres consultas que quedan en la ruta) |
+| Ruta fina y servicio | `backend/app/routes/tareas_comunitarias.py` y su servicio (salvo `ARQ-3` y una consulta que queda en la ruta) |
 | Esquemas con límites iguales al crear y al editar | `backend/app/schemas/tareas_comunitarias.py` |
 | Manejador de errores 422 | `backend/app/main.py` |
 | Alembic para dos motores y migración inicial explícita | `backend/alembic/env.py`, `backend/alembic/versions/0001_initial_schema.py` |
 | Pruebas de aislamiento y de instalación desde cero | `backend/tests/test_permisos_y_migraciones.py` |
-| Base de pruebas aislada (salvo que no aplica las migraciones) | `backend/tests/conftest.py`, `backend/pytest.ini` |
+| Permisos en un solo módulo, y una prueba que recorre todas las rutas | `backend/app/dependencies.py`, `backend/tests/test_acceso_rutas.py` |
+| Base de pruebas aislada y creada con las migraciones | `backend/tests/conftest.py`, `backend/pytest.ini` |
 | Datos personales según quién pregunta | `backend/app/routes/socios.py`, `backend/tests/test_socios.py`   |
 | Validación de imágenes subidas | `backend/app/routes/uploads.py`, `backend/tests/test_subidas.py` |
 | Export lógico | `backend/app/services/data_transfer.py` |
@@ -379,14 +382,10 @@ Se incluyen solo si la ficha los marca.
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------- | ------ |
 | Plantillas y tokens en la misma carpeta                          | `backend/data/agent/`                                                     | SEG-1  |
 | Email de cada miembro visible para todo el club                  | `backend/app/routes/clubes.py` (`listar_miembros`)                        | SEG-12 |
-| `ALTER TABLE` dentro de rutas y servicios                        | `backend/app/routes/admin.py`, `backend/app/services/email_service.py`    | DAT-1  |
-| Permisos repetidos y con criterios distintos                     | `backend/app/routes/*.py`                                                 | ORG-5  |
+| `ALTER TABLE` dentro de rutas                                    | `backend/app/routes/admin.py`                                             | DAT-1  |
 | Contraseña SMTP en texto plano                                   | `backend/app/models/system_config.py`                                     | SEG-14 |
 | Consultas y reglas en las rutas                                  | `noticias.py`, `eventos.py`, `clubes.py`, `admin.py`                      | ARQ-2  |
 | Generador de datos de ejemplo en la API                          | `backend/app/routes/clubes.py`                                            | DES-7  |
 | `fetch` fuera del cliente común                                  | `frontend/src/services/socioService.ts`                                   | WEB-1  |
-| Correos que no escapan los nombres                               | `backend/app/services/email_service.py`                                   | OPC-4  |
-| Administradores sin comprobar si siguen activos                  | `backend/app/routes/clubes.py`, `eventos.py`, `noticias.py`, `productos.py` | ORG-6  |
-| Errores internos en la respuesta                                 | `backend/app/routes/admin.py`                                             | API-8  |
 | Aforo sin bloqueo                                                | `backend/app/routes/eventos.py`                                           | DAT-8  |
 | Token de restablecer sin *hash*                                  | `backend/app/routes/auth.py`                                              | SEG-7  |

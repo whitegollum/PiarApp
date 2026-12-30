@@ -155,7 +155,7 @@ Cada paso es una rama y un PR, con sus pruebas:
 | Paso | Qué se entrega | Cubre | Estado |
 |---|---|---|---|
 | 1 | **Consulta para socios**, y vídeos sin caché | `VIS-18` a `VIS-20` | Hecho, integrado en `main` ([PR 19](https://github.com/whitegollum/PiarApp/pull/19)) |
-| 2 | **Pantalla de webcams**, con su entrada en el menú Club | `VIS-5` a `VIS-17`, `VIS-22` a `VIS-24` | Construido en la rama `feat/webcams-pantalla`, sin integrar. **Antes de integrarlo**: medir las fotos y los vídeos reales, y probarlo en un iPhone y un Android |
+| 2 | **Pantalla de webcams**, con su entrada en el menú Club | `VIS-5` a `VIS-17`, `VIS-22` a `VIS-24` | Hecho, integrado en `main` ([PR 22](https://github.com/whitegollum/PiarApp/pull/22)). **Falta** medir las fotos y los vídeos reales con un día completo, y probarlo en un iPhone y un Android |
 | 3 | **Tarjeta y botón en Inicio**, y `FUNCTIONAL_SPECS.md` | `VIS-1` a `VIS-4`, `VIS-21`, y `VIS-10` a `VIS-12`, `VIS-14` y `VIS-15` en Inicio | Pendiente |
 
 **Pruebas:**

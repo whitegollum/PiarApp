@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import guia from '../../../docs/DEPLOYMENT.md?raw'
 import { alCambiar, comandos, fotos, peso, ultimaFoto, ultimoIntento } from './camaras'
 import type { CamaraConfig, Origen } from './types'
 
+// La imagen de Docker pasa estas pruebas sin la carpeta docs. Con ella, la guía tiene que estar
+const docs = import.meta.glob<string>('../../../docs/*.md', { query: '?raw', import: 'default' })
 const zona = 'Europe/Madrid'
 const ahora = new Date('2026-12-30T17:05:00Z')
 const c = (d: Partial<CamaraConfig> = {}): CamaraConfig => ({
@@ -38,10 +39,13 @@ describe('configuración de las cámaras', () => {
     expect(alCambiar('ftp', 'http')).toMatch(/no se guardará lo que envíe por FTP/)
     expect(alCambiar('desactivada', 'ftp')).toMatch(/volverán a verla/)
   })
-  it('los comandos son los de la guía de despliegue, con el número de la cámara (ORI-17)', () => {
+  it.skipIf(!Object.keys(docs).length)('los comandos son los de la guía de despliegue (ORI-17)', async () => {
+    const guia = await docs['../../../docs/DEPLOYMENT.md']()
     // Línea o código entero: un trozo de otro comando no vale
     const enGuia = new Set([...guia.matchAll(/`([^`\n]+)`/g)].map(m => m[1]).concat(guia.split(/\r?\n/).map(l => l.trim())))
     for (const { orden } of comandos(1)) expect(enGuia).toContain(orden)
+  })
+  it('los comandos llevan el número de la cámara (ORI-17)', () => {
     expect(comandos(2).map(x => x.orden)).toEqual(comandos(1).map(x => x.orden.replace('alta 1', 'alta 2')))
     expect(() => comandos(3)).toThrow()
   })

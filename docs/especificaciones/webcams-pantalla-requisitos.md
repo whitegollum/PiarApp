@@ -1,6 +1,6 @@
 # Pantalla de las webcams: requisitos
 
-> **Fecha:** 2026-12-30 · **Estado:** borrador · **Prefijo:** `VIS` · **Siguiente paso:** aprobar
+> **Fecha:** 2026-12-30 · **Estado:** aprobado el 2026-12-30 · **Prefijo:** `VIS` · **Siguiente paso:** aprobar el [diseño técnico](webcams-pantalla-diseno-tecnico.md)
 
 Es la parte que [webcams-requisitos.md](webcams-requisitos.md) dejó para definir aparte: **ver** las webcams. Cómo se reciben, se guardan y se borran las imágenes no cambia.
 
@@ -129,14 +129,7 @@ Pedir la foto cada minuto también en Inicio gastaría unos 36 MB por hora. Por 
 |---|---|---|
 | V-1 | La pantalla se hace en la versión 2 | 2026-12-30 |
 | V-2 | Solo ven las webcams los socios activos. Viene de D-5, en los requisitos de las webcams | 2026-12-30 |
-
-## Decisiones pendientes
-
-**Aprobar este documento acepta las propuestas**, salvo que se diga otra cosa.
-
-| N.º | Pregunta | Propuesta | ¿Impide seguir? |
-|---|---|---|---|
-| V-3 | ¿Dónde se ven? | En Inicio, y en una pantalla propia con las animaciones | Sí |
-| V-4 | ¿Cada cuánto se actualizan? | Cada minuto en la pantalla y cada 5 en Inicio, por los datos del móvil | Sí |
-| V-5 | ¿A partir de cuándo se avisa de que una foto es antigua? | 10 minutos | Sí |
-| V-6 | ¿Qué pasa con el botón «Cámara» y el vídeo en directo? | El botón abre las webcams, y el directo queda dentro como una vista más | Sí |
+| V-3 | Se ven en Inicio y en una pantalla propia con las animaciones | 2026-12-30 |
+| V-4 | Se actualizan cada minuto en la pantalla y cada 5 en Inicio, por los datos del móvil | 2026-12-30 |
+| V-5 | Se avisa de que una foto es antigua a los 10 minutos | 2026-12-30 |
+| V-6 | El botón «Cámara» abre las webcams, y el vídeo en directo queda dentro como una vista más | 2026-12-30 |

@@ -1,11 +1,17 @@
 import { X, Radio } from 'lucide-react'
-import { FPV_SYSTEMS, GOGGLE_LABEL, FREQ_MHZ } from '../utils/fpvSystems'
+import { FPV_SYSTEMS, FpvSystem, GOGGLE_LABEL, FREQ_MHZ } from '../utils/fpvSystems'
 
 interface Props {
   onClose: () => void
 }
 
 const CANALES_CANONICOS = [1, 2, 3, 4, 5, 6, 7, 8]
+
+// Los tres primeros usan los mismos canales: comparten columna
+const COLUMNAS: { id: FpvSystem; label: string }[] = [
+  { id: 'analogico', label: 'Analógico, O4 (Race) y HDZero' },
+  ...FPV_SYSTEMS.slice(3),
+]
 
 export default function TablaFrecuenciasModal({ onClose }: Props) {
   return (
@@ -25,7 +31,7 @@ export default function TablaFrecuenciasModal({ onClose }: Props) {
           <table className="tabla-freq">
             <thead>
               <tr>
-                {FPV_SYSTEMS.map((sys) => (
+                {COLUMNAS.map((sys) => (
                   <th key={sys.id}>{sys.label}</th>
                 ))}
               </tr>
@@ -33,7 +39,7 @@ export default function TablaFrecuenciasModal({ onClose }: Props) {
             <tbody>
               {CANALES_CANONICOS.map((canonicalNum) => (
                 <tr key={canonicalNum}>
-                  {FPV_SYSTEMS.map((sys) => {
+                  {COLUMNAS.map((sys) => {
                     const label = GOGGLE_LABEL[sys.id][canonicalNum - 1]
                     const freq = FREQ_MHZ[sys.id][canonicalNum - 1]
                     return (

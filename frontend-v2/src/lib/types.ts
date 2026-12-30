@@ -62,7 +62,9 @@ export interface Documentacion {
 }
 /** La API guarda aquí tanto alertas de documentos como avisos de puntos recibidos. */
 export interface Alerta { id: number; tipo: string; usuario_id: number; severidad: string; titulo: string; descripcion?: string | null; usuario?: { nombre: string } | null }
-export interface CanalUsuario { usuario_id: number; nombre: string; en_vuelo: boolean; es_invitado: boolean; sub_canal: string | null }
+/** De la señal de vídeo. Nulo es que no se sabe: entró con una versión anterior de la aplicación. */
+export type Tecnologia = 'analogico' | 'digital'
+export interface CanalUsuario { usuario_id: number; nombre: string; en_vuelo: boolean; es_invitado: boolean; sub_canal: string | null; tecnologia: Tecnologia | null }
 export interface CanalEstado { canal_numero: number; usuarios: CanalUsuario[]; en_vuelo: boolean; piloto_volando: string | null }
 export interface CanalesPanel { canales: CanalEstado[] }
 export interface PanelInvitado extends CanalesPanel { mi_canal: number | null; mi_sub_canal: string | null; en_vuelo: boolean; mi_nombre: string }

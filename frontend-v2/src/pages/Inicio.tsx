@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDown, CalendarDays, ChevronRight, Eye, EyeOff, Lock, Newspaper, Plane, Plus, QrCode, Radio, ShoppingBag, TriangleAlert, Video, WifiOff } from 'lucide-react'
 import { useUsuario } from '../lib/auth'
-import { slotDe } from '../lib/canales'
+import { avisoDeVuelo, libres, slotDe } from '../lib/canales'
 import { diasHasta, relativa } from '../lib/fechas'
-import { buildSlotViews } from '../lib/fpv'
+import { buildSlotViews, SIN_ELEGIR, tecnologiaDe } from '../lib/fpv'
 import { useApi, useSondeo } from '../lib/hooks'
 import type { Codigo, Documentacion, Evento, PuestoRanking, Reciente, Tarea } from '../lib/types'
 import { Camara } from '../components/Camara'
@@ -50,7 +50,8 @@ const TIPO = { noticia: 'Noticia', evento: 'Evento', producto: 'Tienda' }
 export default function Inicio() {
   const { club, base, ruta, panel, sinSenal, mio, esYo, volar, socioDe } = useClub()
   const yo = useUsuario()
-  const [sis] = useGafas()
+  const [gafas] = useGafas()
+  const sis = gafas ?? SIN_ELEGIR
   const [ver, setVer] = useState(false)
   const [hoja, setHoja] = useState<'qr' | 'camara' | null>(null)
   const [ocupado, setOcupado] = useState(false)
@@ -72,7 +73,8 @@ export default function Inicio() {
   const conmigo = mi?.usuarios.filter(u => !esYo(u, mi.canalNumero)).map(u => u.nombre).join(', ')
   const otros = slots.filter(s => s !== mi && s.usuarios.some(u => !esYo(u, s.canalNumero)))
   const enAire = panel?.canales.reduce((n, c) => n + c.usuarios.filter(u => u.en_vuelo).length, 0) ?? 0
-  const libres = slots.filter(s => s.label && !s.usuarios.length).length
+  const vacios = panel ? libres(slots, panel.canales, mio ? mio.tecnologia : gafas && tecnologiaDe(gafas), esYo) : 0
+  const aviso = mio && avisoDeVuelo(mio, sis)
 
   return <>
     <div className="top">
@@ -82,7 +84,7 @@ export default function Inicio() {
     </div>
     <div className="cols">
       <div className="stack">
-        {mio?.otro ? <Link className="banner alert" to={`${base}/canales`} role="alert"><TriangleAlert size={22} /><span><b>{mio.volando ? 'Aterriza' : 'No vueles'}: {mio.otro.nombre} está en el aire</b>Comparte contigo el canal {mi?.label ?? mio.canal}</span><ChevronRight size={20} /></Link>
+        {aviso ? <Link className="banner alert" to={`${base}/canales`} role="alert"><TriangleAlert size={22} /><span><b>{aviso.titulo}</b>{aviso.detalle}</span><ChevronRight size={20} /></Link>
           : prox && <Link className="banner" to={`${base}/eventos/${prox.id}`}><span><b>{prox.nombre}, {relativa(prox.fecha_inicio)}</b>{prox.aforo_maximo ? prox.inscritos_count >= prox.aforo_maximo ? 'Completo, con lista de espera' : `Quedan ${prox.aforo_maximo - prox.inscritos_count} plazas` : `${prox.inscritos_count} apuntados`}</span><ChevronRight size={20} /></Link>}
         <section className="card">
           <Viento />
@@ -101,7 +103,7 @@ export default function Inicio() {
               const v = s.usuarios.find(u => u.en_vuelo), resto = s.usuarios.filter(u => u !== v).map(u => u.nombre).join(', ')
               return <Link className="row" key={s.key} to={`${base}/canales`}><span className={`disc ${v ? 'fly' : 'off'}`} style={{ fontSize: (s.label?.length ?? 0) > 3 ? 11 : 14 }}>{s.label ?? s.canalNumero}</span><span className="t"><b>{v?.nombre ?? resto}</b><span className="mute sm num">{s.freq ? `${s.freq} MHz` : 'Fuera de tus gafas'}{v && resto && `, con ${resto}`}</span></span><span className="e"><b className={v ? 'flyt' : ''}>{v ? 'En vuelo' : 'En tierra'}</b></span></Link>
             })}
-            <div className="foot"><Link className="more" style={{ paddingTop: 12 }} to={`${base}/canales`}>{libres} canales libres</Link><span className="sm mute">{enAire} en el aire</span></div>
+            <div className="foot"><Link className="more" style={{ paddingTop: 12 }} to={`${base}/canales`}>{vacios} canales libres</Link><span className="sm mute">{enAire} en el aire</span></div>
           </>}
         </section>
         {/* Debajo de los botones de volar: al aparecer, no los mueve (VIS-4) */}

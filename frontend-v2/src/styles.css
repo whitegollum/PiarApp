@@ -105,6 +105,10 @@ input::placeholder,textarea::placeholder{color:var(--mute)}
 .mine .big{font-size:36px}
 .mine.bad{background:#7a2310}
 .warn{display:flex;gap:10px;align-items:center;margin-top:12px;font-weight:650;color:var(--red)}
+.interf{display:flex;gap:6px;align-items:flex-start;margin-top:4px}.interf.si{font-weight:650}.interf svg{margin-top:2px}
+.item .interf.si{color:var(--red)}
+.mine .interf{margin-top:12px;font-size:14.5px}
+.elige{margin:0 0 14px}
 .note{display:flex;gap:12px;align-items:flex-start;font-size:14.5px;color:var(--mute);margin-bottom:16px}
 .note button{color:var(--link);font-weight:650;text-decoration:underline;text-underline-offset:3px}
 .podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;margin-bottom:12px;text-align:center}

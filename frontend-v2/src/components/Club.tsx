@@ -2,16 +2,16 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Link, Navigate, Outlet, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useUsuario } from '../lib/auth'
-import { EsYo, MiCanal, miCanal } from '../lib/canales'
+import { CAMBIADA, EsYo, MiCanal, miCanal } from '../lib/canales'
 import { useApi, useSondeo } from '../lib/hooks'
-import type { CanalesPanel, Club, Socio } from '../lib/types'
+import type { CanalesPanel, Club, Socio, Tecnologia } from '../lib/types'
 import { Aviso, Huesos, useUI } from './ui'
 
 interface ClubCtx {
   id: number; base: string; ruta: string; club: Club; admin: boolean; recargarClub: () => Promise<void>; recargarSocios: () => Promise<void>
   socioDe: (uid: number) => Socio | undefined
   panel: CanalesPanel | null; sinSenal: boolean; mio: MiCanal | null; esYo: EsYo
-  entrar: (canal: number, sub: string | null) => Promise<void>; dejar: () => Promise<void>; volar: () => Promise<void>; refrescar: () => Promise<void>
+  entrar: (canal: number, sub: string | null, tecnologia: Tecnologia) => Promise<void>; cambiarTecnologia: (t: Tecnologia) => Promise<boolean>; dejar: () => Promise<void>; volar: () => Promise<void>; refrescar: () => Promise<void>
 }
 const Ctx = createContext<ClubCtx | null>(null)
 export function useClub() { const c = useContext(Ctx); if (!c) throw new Error('useClub necesita ClubMarco'); return c }
@@ -56,20 +56,21 @@ function Dentro({ club, rol, ruta, recargarClub }: { club: Club; rol?: string; r
   }, [mio?.volando])
 
   const accion = useCallback(async (fn: () => Promise<CanalesPanel>, hecho?: string) => {
-    try { setPanel(await fn()); setSinSenal(false); if (hecho) di(hecho) } catch (e) { falla(e); refrescar() }
+    try { setPanel(await fn()); setSinSenal(false); if (hecho) di(hecho); return true } catch (e) { falla(e); refrescar(); return false }
   }, [di, falla, refrescar])
 
   const mapa = useMemo(() => new Map(socios.datos?.map(s => [s.usuario_id, s])), [socios.datos])
   const valor = useMemo<ClubCtx>(() => ({
     id: club.id, base: ruta, ruta, club, admin, recargarClub, recargarSocios: socios.recargar, socioDe: uid => mapa.get(uid), panel, sinSenal, mio, esYo, refrescar,
-    async entrar(canal, sub) {
+    async entrar(canal, sub, tecnologia) {
       if (mio?.volando) { di('Aterriza antes de cambiar de canal'); return }
       await accion(async () => {
         // La API exige salir del canal anterior antes de entrar en otro
         if (mio) await api.post(`${ruta}/canales/${mio.canal}/liberar`)
-        return api.post<CanalesPanel>(`${ruta}/canales/${canal}/ocupar`, sub ? { sub_canal: sub } : undefined)
+        return api.post<CanalesPanel>(`${ruta}/canales/${canal}/ocupar`, { sub_canal: sub, tecnologia })
       }, 'Ya estás en el canal')
     },
+    cambiarTecnologia: tecnologia => accion(() => api.post(`${ruta}/canales/tecnologia`, { tecnologia }), CAMBIADA[tecnologia]),
     async dejar() { if (mio) await accion(() => api.post(`${ruta}/canales/${mio.canal}/liberar`), 'Has dejado el canal') },
     async volar() { if (mio) await accion(() => api.post(`${ruta}/canales/${mio.canal}/vuelo`), mio.volando ? 'Has aterrizado' : 'Estás en vuelo') },
   }), [club, ruta, admin, recargarClub, socios.recargar, mapa, panel, sinSenal, mio, esYo, refrescar, accion, di])

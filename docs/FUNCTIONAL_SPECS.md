@@ -1064,7 +1064,7 @@ Sistema de visualización de cámaras RTSP/HLS en tiempo real integrado en la p�
 
 - **Configuración:** Solo administradores del club
 - **Visualización:** Todos los miembros del club
-- **Privacidad:** No se graban ni almacenan videos en la plataforma
+- **Privacidad:** PiarApp no graba este vídeo en directo. Las cámaras que envían fotos son otra función, y sí se archivan: sección 1.14
 - **Rendimiento:** Depende del servidor de streaming externo
 - **Ancho de banda:** Responsabilidad del club propietario de la cámara
 
@@ -1088,6 +1088,26 @@ Sistema de visualización de cámaras RTSP/HLS en tiempo real integrado en la p�
 - Amazon CloudFront + MediaLive
 - Azure Media Services
 
+---
+
+## 1.14 Archivo de imágenes de las cámaras
+
+Aparte del vídeo en directo, un club puede tener hasta dos cámaras que envían una foto por minuto. **PiarApp guarda esas imágenes hasta un año.**
+
+| Antigüedad | Qué se conserva |
+|---|---|
+| Hoy y ayer | Una imagen por minuto |
+| De 2 a 8 días | Una por hora |
+| De 9 a 365 días | Cinco al día: hacia las 9, 11, 13, 15 y 17 h |
+
+Así queda con la limpieza diaria activada. Recién instalada solo simula, y no borra nada hasta que se activa en el servidor. Si se llena el espacio reservado, se borran las más antiguas aunque la limpieza esté en simulación.
+
+- **Qué se puede obtener:** la imagen más reciente, con su hora, y tres animaciones en vídeo: último día, último mes y último año.
+- **Quién:** los socios activos del club, con sesión. No hay direcciones públicas.
+- **Cómo:** `GET /api/clubes/{club_id}/camaras/{numero}/imagen?vista=reciente|dia|mes|anio`. **Todavía no hay pantalla** en ninguno de los dos frontales.
+- **Copia de seguridad:** no incluye las imágenes ni las animaciones.
+
+La puesta en marcha está en [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ---
 

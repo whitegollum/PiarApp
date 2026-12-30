@@ -176,7 +176,7 @@ def test_ultima_imagen(db, raiz, camara):
     cs.archivar(db)
     db.refresh(camara)
     assert camara.ultima_imagen_en.replace(tzinfo=UTC) == AHORA
-    assert cs.ultima_imagen(camara) == cs.ruta_archivo(1, AHORA)
+    assert cs.ultima_imagen(camara) == (cs.ruta_archivo(1, AHORA), AHORA)
 
 
 def test_ultima_imagen_si_la_limpieza_borro_la_mas_reciente(db, raiz, camara):
@@ -188,7 +188,8 @@ def test_ultima_imagen_si_la_limpieza_borro_la_mas_reciente(db, raiz, camara):
     cs.limpiar(db, AHORA, simular=False)
     db.refresh(camara)
     assert not cs.ruta_archivo(1, parada).exists()
-    assert cs.ultima_imagen(camara) == cs.ruta_archivo(1, parada - timedelta(minutes=20))
+    queda = parada - timedelta(minutes=20)
+    assert cs.ultima_imagen(camara) == (cs.ruta_archivo(1, queda), queda)
 
 
 # ==================== LIMPIEZA ====================
@@ -404,7 +405,7 @@ def test_la_ficha_entra_en_la_copia_y_las_imagenes_no(db, raiz, camara):
 
 
 @pytest.mark.parametrize("carpeta, programadas", [
-    ("", set()), ("/camaras", {"camaras_archivar", "camaras_espacio", "camaras_limpieza"})])
+    ("", set()), ("/camaras", {"camaras_archivar", "camaras_espacio", "camaras_limpieza", "camaras_animacion_dia"})])
 def test_sin_carpeta_no_se_programa_nada(monkeypatch, carpeta, programadas):
     """CAM-28."""
     monkeypatch.setattr(settings, "camaras_dir", carpeta)

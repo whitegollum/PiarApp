@@ -9,7 +9,7 @@ Maneja tareas periódicas como:
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import logging
 from typing import Optional
 
@@ -91,6 +91,9 @@ class SchedulerService:
             (cls._job_archivar_camaras, IntervalTrigger(seconds=20), 'camaras_archivar', 'Archivado de imágenes de las cámaras', 20),
             (cls._job_espacio_camaras, CronTrigger(minute=15), 'camaras_espacio', 'Control del espacio de las cámaras', 1800),
             (cls._job_limpiar_camaras, CronTrigger(hour=0, minute=30), 'camaras_limpieza', 'Limpieza diaria de las cámaras', 3600),
+            # Menos de una hora, para que con lo que tarda en crearse no llegue a llevar más de una hora de retraso
+            (cls._job_animacion_dia, IntervalTrigger(minutes=50, start_date=datetime.now(timezone.utc) + timedelta(minutes=1)),
+             'camaras_animacion_dia', 'Animación del último día de las cámaras', 1800),
         ):
             scheduler.add_job(func=funcion, trigger=trigger, id=id, name=nombre, replace_existing=True,
                               max_instances=1, coalesce=True, misfire_grace_time=margen)
@@ -113,6 +116,13 @@ class SchedulerService:
     def _job_limpiar_camaras(cls):
         from app.services import camaras_service
         cls._con_sesion("limpiar las imágenes de las cámaras", camaras_service.limpiar)
+        from app.services import animaciones_service
+        cls._con_sesion("crear las animaciones del mes y del año", animaciones_service.actualizar_mes_y_anio)
+
+    @classmethod
+    def _job_animacion_dia(cls):
+        from app.services import animaciones_service
+        cls._con_sesion("crear la animación del día", animaciones_service.actualizar_dia)
 
     @staticmethod
     def _con_sesion(tarea: str, funcion):

@@ -75,7 +75,7 @@ app.add_middleware(
 )
 
 # Importar rutas
-from app.routes import auth, clubes, socios, noticias, eventos, votaciones, instalaciones, documentacion, productos, dashboard, alertas, admin, tareas_comunitarias, canales, afiliacion, uploads, invitados, sso
+from app.routes import auth, clubes, socios, noticias, eventos, votaciones, instalaciones, documentacion, productos, dashboard, alertas, admin, tareas_comunitarias, canales, afiliacion, uploads, invitados, sso, camaras
 from app.agent.router import router as agent_chat_router
 from app.agent.admin_router import router as agent_admin_router
 
@@ -96,6 +96,7 @@ app.include_router(dashboard.router, prefix="/api", tags=["Dashboard"])
 app.include_router(alertas.router, prefix="/api", tags=["Alertas"])
 app.include_router(tareas_comunitarias.router, prefix="/api/clubes", tags=["Tareas Comunitarias"])
 app.include_router(canales.router, prefix="/api/clubes", tags=["Canales"])
+app.include_router(camaras.router, prefix="/api/clubes", tags=["Cámaras"])
 app.include_router(invitados.router, prefix="/api", tags=["Invitados"])
 app.include_router(afiliacion.router)  # SIN prefix /api — sirve HTML público
 app.include_router(uploads.router, prefix="/api", tags=["Uploads"])

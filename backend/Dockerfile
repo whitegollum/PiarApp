@@ -12,6 +12,7 @@ ENV PYTHONUNBUFFERED 1
 # Instalar dependencias del sistema necesarias (si las hubiera, ej: gcc)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
+    ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 # Copiar requirements e instalar dependencias

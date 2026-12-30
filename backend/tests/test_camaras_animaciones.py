@@ -131,7 +131,7 @@ def test_si_el_ultimo_dia_no_hay_nada_se_retira(db, camara, creados):
 
 def test_desactivada_no_se_anima(db, camara, creados):
     archivada(AHORA, b"x")
-    camara.activa = False
+    camara.origen = "desactivada"
     db.commit()
     assert an.actualizar(db, an.VISTAS, AHORA) == 0
 
@@ -334,7 +334,7 @@ def test_lo_que_no_se_puede_pedir(client, db, club, camara, socio):
     assert pedir(client, club, socio, numero=3).status_code == 422
     assert pedir(client, club, socio, numero="..").status_code in (404, 422)
     assert pedir(client, club, socio, vista="../dia").status_code == 422
-    camara.activa = False
+    camara.origen = "desactivada"
     db.commit()
     assert pedir(client, club, socio).status_code == 404
 

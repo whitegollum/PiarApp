@@ -34,7 +34,7 @@ def camara(db, raiz, club):
     camara = cs.dar_de_alta(db, 1, "ranchito", "Pista")
     camara.ultima_imagen_en = LLEGADA
     # Lo que un socio no puede ver
-    camara.url_recogida, camara.recogida_activa, camara.recogida_error = "cifrada", True, "No responde"
+    camara.url_recogida, camara.origen, camara.recogida_error = "cifrada", "http", "No responde"
     db.commit()
     archivar(LLEGADA)
     return camara
@@ -91,7 +91,7 @@ def test_sin_webcams_la_lista_va_vacia(client, db, raiz, club, camara, socio, mo
     assert pedir(client, club, socio).json()["camaras"] == []
     monkeypatch.setattr(settings, "camaras_dir", str(raiz))
     assert len(pedir(client, club, socio).json()["camaras"]) == 1
-    camara.activa = False
+    camara.origen = "desactivada"
     db.commit()
     assert pedir(client, club, socio).json()["camaras"] == []
 

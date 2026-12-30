@@ -79,6 +79,17 @@ def _serialize_value(value: Any) -> Any:
     return value
 
 
+def _origen_de_copia_antigua(fila: dict) -> dict:
+    """Las copias anteriores a `origen` traen dos campos. Sin esto, una cámara desactivada volvería a verse."""
+    if "origen" in fila:
+        return fila
+    if not fila.get("activa", True):
+        origen = "desactivada"
+    else:
+        origen = "http" if fila.get("recogida_activa") and fila.get("url_recogida") else "ftp"
+    return {**fila, "origen": origen}
+
+
 def _deserialize_row(table, row: dict) -> dict:
     out: dict[str, Any] = {}
     for col in table.columns:
@@ -176,6 +187,8 @@ def import_from_dict(db: Session, payload: dict, wipe: bool = True) -> dict[str,
         if table.name in TABLAS_SIN_COPIA:
             continue
         rows = data.get(table.name) or []
+        if table.name == "camaras":
+            rows = [_origen_de_copia_antigua(r) for r in rows]
         if rows:
             cleaned = [_deserialize_row(table, r) for r in rows]
             db.execute(table.insert(), cleaned)

@@ -26,6 +26,7 @@ from app.services import camaras_service as cs
 from app.services import data_transfer
 from app.services import recogida_service as rs
 from app.services.scheduler_service import SchedulerService
+from app.utils.errores import ReglaIncumplida
 from tests.ayudas import cabeceras, crear_club, crear_usuario, unir
 
 UTC = timezone.utc
@@ -301,15 +302,37 @@ def test_recoge_archiva_y_anota(db, camara, camara_web, local):
     assert list(cs.carpeta_recogida(1).iterdir()) == []
 
 
-def test_si_llegan_las_dos_del_mismo_minuto_queda_la_primera(db, raiz, camara, camara_web, local):
-    """CAM-6."""
-    activa(db, camara, camara_web.url + "/foto.jpg")
-    rs.recoger(db, AHORA + timedelta(seconds=30))
-    del_ftp = _jpeg()
-    (raiz / "entrada" / "1").mkdir(parents=True)
-    (raiz / "entrada" / "1" / f"{AHORA:%Y%m%dT%H%M%S%f}Z-00000000.jpg").write_bytes(del_ftp)
-    assert cs.archivar(db) == 1
-    assert cs.ruta_archivo(1, AHORA).read_bytes() == del_ftp
+def test_si_se_pasa_a_ftp_con_una_foto_en_camino_se_descarta(db, camara, monkeypatch):
+    """ORI-3."""
+    activa(db, camara, "http://c.example/")
+
+    def cambia_mientras_tanto(_):
+        from app.database.db import SessionLocal
+        with SessionLocal() as otra:
+            rs.configurar(otra, otra.query(Camara).one(), None, False)
+        return JPEG
+
+    monkeypatch.setattr(rs, "descargar", cambia_mientras_tanto)
+    assert rs.recoger(db, AHORA) == 1
+    assert cs.archivar(db) == 0
+    assert list(cs.carpeta_recogida(1).iterdir()) == [] and cs.imagenes_archivadas(1) == {}
+
+
+def test_la_recogida_decide_el_origen(db, camara):
+    """ORI-1, ORI-4, ORI-5."""
+    with pytest.raises(ReglaIncumplida):
+        rs.configurar(db, camara, None, True)
+    db.rollback()
+    assert db.query(Camara).one().origen == "ftp"
+    rs.configurar(db, camara, "http://c.example/", None)
+    assert camara.origen == "ftp", "Guardar la dirección no cambia el origen"
+    rs.configurar(db, camara, None, True)
+    assert camara.origen == "http"
+    rs.configurar(db, camara, None, False)
+    assert camara.origen == "ftp" and rs.servidor(camara) == "c.example"
+    rs.configurar(db, camara, None, True)
+    rs.configurar(db, camara, "", None)
+    assert camara.origen == "ftp" and camara.url_recogida is None
 
 
 def test_una_que_falla_no_retrasa_a_la_otra(db, camara, camara_web, local, monkeypatch, caplog):
@@ -348,7 +371,7 @@ def test_solo_las_activas(db, camara, camara_web, local):
     rs.configurar(db, camara, None, False)
     assert rs.recoger(db, AHORA) == 0
     rs.configurar(db, camara, None, True)
-    camara.activa = False
+    camara.origen = "desactivada"
     db.commit()
     assert rs.recoger(db, AHORA) == 0
     assert camara_web.peticiones == []
@@ -511,4 +534,4 @@ def test_una_copia_anterior_se_puede_restaurar(db, camara):
         for campo in [c for c in fila if re.search("recogida", c)]:
             del fila[campo]
     data_transfer.import_from_dict(db, copia)
-    assert db.query(Camara).one().recogida_activa is False
+    assert db.query(Camara).one().origen == "ftp"

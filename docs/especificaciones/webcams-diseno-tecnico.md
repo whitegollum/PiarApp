@@ -191,10 +191,9 @@ Tabla `camaras`, con una fila por cámara y ninguna por imagen:
 |---|---|
 | `id`, `club_id`, `nombre` | Identificación |
 | `numero` | Único: 1 o 2. Es la carpeta del FTP y la del archivo |
-| `activa` | Desactivada: no se archiva ni se enseña |
+| `origen` | `desactivada`, `ftp` o `http`. Sustituye a `activa` y `recogida_activa`: ver [webcams-origen-diseno-tecnico.md](webcams-origen-diseno-tecnico.md) |
 | `ultima_imagen_en` | Última imagen válida, en UTC y con zona |
 | `url_recogida` | URL de recogida, cifrada. Vacía si no se usa |
-| `recogida_activa` | Si la tarea la recoge |
 | `recogida_intento_en`, `recogida_error` | Hora y resultado del último intento, sin la URL |
 | `created_at`, `updated_at` | Fechas de creación y cambio |
 

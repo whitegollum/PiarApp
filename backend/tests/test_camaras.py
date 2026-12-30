@@ -61,6 +61,13 @@ def llega(raiz, instante, datos=JPEG, numero=1, nombre=None) -> Path:
     return ruta
 
 
+def recogida(raiz, instante, datos=JPEG, numero=1) -> Path:
+    ruta = raiz / "recogida" / str(numero) / f"{instante:%Y%m%dT%H%M%S%f}Z-00000000.jpg"
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_bytes(datos)
+    return ruta
+
+
 def archivada(raiz, instante, datos=b"x", numero=1) -> Path:
     ruta = cs.ruta_archivo(numero, instante)
     ruta.parent.mkdir(parents=True, exist_ok=True)
@@ -140,13 +147,97 @@ def test_al_volver_procesa_lo_pendiente_con_su_hora(db, raiz, camara):
     assert [r[-8:] for r in archivos(raiz)] == ["0800.jpg", "0801.jpg", "0805.jpg"]
 
 
-def test_sin_ficha_o_desactivada_no_se_archiva(db, raiz, camara):
-    camara.activa = False
+def test_sin_ficha_espera_y_desactivada_se_descarta(db, raiz, camara):
+    """ORI-3, ORI-7. Lo que espera sin ficha se archiva al darla de alta."""
+    camara.origen = "desactivada"
     db.commit()
     llega(raiz, AHORA, numero=1)
-    llega(raiz, AHORA, numero=2)
+    recogida(raiz, AHORA)
+    esperando = llega(raiz, AHORA, numero=2)
     assert cs.archivar(db) == 0
-    assert len(archivos(raiz, "entrada")) == 2
+    assert archivos(raiz) == archivos(raiz, "recogida") == []
+    assert archivos(raiz, "entrada") == [f"2/{esperando.name}"]
+    cs.dar_de_alta(db, 2, "ranchito", "Cielo")
+    assert cs.archivar(db) == 1
+
+
+@pytest.mark.parametrize("origen, queda", [("ftp", "ftp"), ("http", "http"), ("desactivada", None)])
+def test_solo_se_archiva_el_origen_elegido(db, raiz, camara, origen, queda):
+    """ORI-1, ORI-3: en minutos distintos y en el mismo."""
+    fotos = {"ftp": jpeg(100, 100), "http": jpeg(50, 50)}
+    camara.url_recogida, camara.origen = "cifrada", origen
+    db.commit()
+    for minuto in (0, 1):
+        llega(raiz, AHORA + timedelta(minutes=minuto), fotos["ftp"])
+    for minuto in (1, 2):
+        recogida(raiz, AHORA + timedelta(minutes=minuto), fotos["http"])
+    assert cs.archivar(db) == (2 if queda else 0)
+    guardadas = [(raiz / "archivo" / r).read_bytes() for r in archivos(raiz)]
+    assert guardadas == ([fotos[queda]] * 2 if queda else [])
+    assert archivos(raiz, "entrada") == archivos(raiz, "recogida") == []
+
+
+def test_lo_que_aun_esta_llegando_no_se_toca(db, raiz, camara):
+    camara.origen = "desactivada"
+    db.commit()
+    a_medias = llega(raiz, AHORA, nombre="20261230T233000000000Z-00000000.parcial")
+    cs.archivar(db)
+    assert a_medias.exists()
+
+
+def test_cambiar_de_origen_no_borra_lo_guardado(db, raiz, camara):
+    """ORI-8, y sigue pasando por la limpieza."""
+    vieja = AHORA - timedelta(days=5)
+    for m in range(3):
+        archivada(raiz, vieja + timedelta(minutes=m))
+    camara.url_recogida = "cifrada"
+    for origen in ("http", "desactivada", "ftp"):
+        camara.origen = origen
+        db.commit()
+        cs.archivar(db)
+        assert len(archivos(raiz)) == 3
+    camara.origen = "desactivada"
+    db.commit()
+    assert cs.limpiar(db, AHORA, simular=False)[0].borradas == 2
+
+
+def test_descartar_se_avisa_una_vez_por_cambio(db, raiz, camara, caplog):
+    aviso = "su origen es «desactivada» y llegan fotos a entrada"
+    camara.origen = "desactivada"
+    db.commit()
+    for minuto in range(3):
+        llega(raiz, AHORA + timedelta(minutes=minuto))
+        cs.archivar(db)
+    assert caplog.text.count(aviso) == 1
+    for origen in ("ftp", "desactivada"):
+        camara.origen = origen
+        db.commit()
+        llega(raiz, AHORA)
+        cs.archivar(db)
+    assert caplog.text.count(aviso) == 2
+
+
+def test_si_no_se_puede_descartar_se_sigue_archivando(db, raiz, camara, monkeypatch, caplog):
+    llega(raiz, AHORA)
+    recogida(raiz, AHORA)
+    borrar = Path.unlink
+
+    def falla(ruta, *a, **k):
+        if "recogida" in ruta.parts:
+            raise PermissionError("disco")
+        borrar(ruta, *a, **k)
+
+    monkeypatch.setattr(Path, "unlink", falla)
+    assert cs.archivar(db) == 1
+    assert "no se puede borrar lo que se descarta" in caplog.text
+
+
+@pytest.mark.parametrize("cambio", [{"origen": "otro"}, {"origen": "http", "url_recogida": None}])
+def test_la_base_de_datos_no_admite_un_origen_imposible(db, camara, cambio):
+    """ORI-1, ORI-4."""
+    with pytest.raises(IntegrityError):
+        db.query(Camara).update(cambio)
+    db.rollback()
 
 
 def test_un_fallo_del_disco_no_pierde_imagenes_ni_para_a_la_otra(db, raiz, camara, monkeypatch, caplog):
@@ -376,6 +467,15 @@ def test_si_el_aviso_no_sale_se_repite(db, raiz, camara, monkeypatch, caplog):
 
 # ==================== FICHA, COPIAS Y TAREAS ====================
 
+ANTERIORES = [
+    ({"activa": True, "recogida_activa": False, "url_recogida": None}, "ftp"),
+    ({"activa": True, "recogida_activa": False, "url_recogida": "x"}, "ftp"),
+    ({"activa": True, "recogida_activa": True, "url_recogida": "x"}, "http"),
+    ({"activa": False, "recogida_activa": True, "url_recogida": "x"}, "desactivada"),
+    ({"activa": True}, "ftp"),  # de antes de la recogida por URL
+]
+
+
 def test_alta(db, raiz, camara):
     for numero, slug in ((1, "ranchito"), (3, "ranchito"), (2, "no-existe")):
         with pytest.raises(ReglaIncumplida):
@@ -390,7 +490,7 @@ def test_no_hereda_las_imagenes_de_otro_club(db, raiz, club):
     archivada(raiz, AHORA)
     with pytest.raises(ReglaIncumplida, match="de antes"):
         cs.dar_de_alta(db, 1, "ranchito", "Pista")
-    assert cs.dar_de_alta(db, 1, "ranchito", "Pista", conservar_imagenes=True).activa
+    assert cs.dar_de_alta(db, 1, "ranchito", "Pista", conservar_imagenes=True).origen == "ftp"
 
 
 def test_la_ficha_entra_en_la_copia_y_las_imagenes_no(db, raiz, camara):
@@ -402,6 +502,24 @@ def test_la_ficha_entra_en_la_copia_y_las_imagenes_no(db, raiz, camara):
     assert "2330" not in json.dumps(copia["tables"]["camaras"]).replace("23:30", "")
     data_transfer.import_from_dict(db, copia)
     assert db.query(Camara).one().ultima_imagen_en.replace(tzinfo=UTC) == AHORA
+
+
+@pytest.mark.parametrize("antes, origen", ANTERIORES)
+def test_restaurar_una_copia_anterior_a_los_origenes(db, camara, antes, origen):
+    """ORI-15: una cámara desactivada no vuelve a verse."""
+    copia = json.loads(json.dumps(data_transfer.export_to_dict(db)))
+    fila = copia["tables"]["camaras"][0]
+    del fila["origen"]
+    fila.update(antes)
+    data_transfer.import_from_dict(db, copia)
+    assert db.query(Camara).one().origen == origen
+
+
+def test_una_copia_actual_conserva_el_origen(db, camara):
+    camara.origen = "desactivada"
+    db.commit()
+    data_transfer.import_from_dict(db, json.loads(json.dumps(data_transfer.export_to_dict(db))))
+    assert db.query(Camara).one().origen == "desactivada"
 
 
 @pytest.mark.parametrize("carpeta, programadas", [
@@ -456,6 +574,9 @@ def test_ordenes_del_servidor(db, raiz, club, capsys):
         archivada(raiz, base + timedelta(minutes=m))
     orden.main(["simular-limpieza"])
     salida = capsys.readouterr().out
-    assert "1  Pista  activa  última imagen (UTC): ninguna" in salida
+    assert "1  Pista  ftp  última imagen (UTC): ninguna" in salida
+    orden.main(["alta", "2", "--club", "ranchito", "--nombre", "Cielo", "--origen", "desactivada"])
+    orden.main(["lista"])
+    assert "2  Cielo  desactivada  última" in capsys.readouterr().out  # ORI-16
     assert re.search(r"Cámara 1: borraría 2 de 3 imágenes.*\n  \d\d/\d\d/\d{4}: de 3 quedan 1", salida)
     assert len(archivos(raiz)) == 3

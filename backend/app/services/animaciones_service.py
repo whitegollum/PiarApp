@@ -140,7 +140,7 @@ def actualizar(db: Session, vistas: Iterable[str], ahora: datetime | None = None
     """Rehace esas animaciones de las cámaras activas. Devuelve cuántas ha creado."""
     ahora = ahora or datetime.now(timezone.utc)
     camaras = (db.query(Camara.numero, Club.zona_horaria).join(Club, Club.id == Camara.club_id)
-               .filter(Camara.activa.is_(True)).order_by(Camara.numero).all())
+               .filter(Camara.origen != "desactivada").order_by(Camara.numero).all())
     db.rollback()  # Se tarda minutos: que no quede una transacción abierta
     creadas = 0
     with _una_a_la_vez:

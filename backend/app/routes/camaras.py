@@ -27,7 +27,7 @@ Numero = Annotated[int, Path(ge=1, le=2)]
 
 def _camara(db: Session, club_id: int, numero: int) -> Camara:
     camara = db.query(Camara).filter(
-        Camara.club_id == club_id, Camara.numero == numero, Camara.activa.is_(True)).first()
+        Camara.club_id == club_id, Camara.numero == numero, Camara.origen != "desactivada").first()
     if not camara:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Cámara no encontrada")
     return camara
@@ -35,7 +35,8 @@ def _camara(db: Session, club_id: int, numero: int) -> Camara:
 
 def _activas(db: Session, club_id: int) -> list[Camara]:
     """Son dos como mucho: no hace falta paginar."""
-    return db.query(Camara).filter(Camara.club_id == club_id, Camara.activa.is_(True)).order_by(Camara.numero).all()
+    return db.query(Camara).filter(Camara.club_id == club_id, Camara.origen != "desactivada").order_by(
+        Camara.numero).all()
 
 
 def _zona(nombre: str | None) -> str:
@@ -108,7 +109,7 @@ def _recogida(camara: Camara) -> RecogidaResponse:
         intento = intento.replace(tzinfo=timezone.utc)
     return RecogidaResponse(
         numero=camara.numero, nombre=camara.nombre, tiene_url=bool(camara.url_recogida),
-        servidor=recogida_service.servidor(camara), recogida_activa=camara.recogida_activa,
+        servidor=recogida_service.servidor(camara), recogida_activa=camara.origen == "http",
         recogida_intento_en=intento, recogida_error=camara.recogida_error)
 
 
@@ -126,7 +127,7 @@ def configurar_recogida(
     current_user: Usuario = Depends(requiere_admin),
     db: Session = Depends(get_db),
 ):
-    """Pone, cambia o quita la URL, y activa o para la recogida."""
+    """Pone, cambia o quita la URL, y activa o para la recogida: activa, el origen es HTTP; parada, FTP."""
     camara = _camara(db, club_id, numero)
     try:
         recogida_service.configurar(db, camara, datos.url, datos.activa)

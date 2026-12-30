@@ -193,6 +193,8 @@ PiarApp recoge cada 20 segundos lo que deja el servidor FTP, comprueba que es un
 
 > **El límite de espacio borra de verdad, también en simulación.** Al llegar a `CAMARAS_MAX_GB` elimina las imágenes más antiguas, salvo las de las últimas 24 horas. Con dos cámaras se acumulan unos 0,9 GB al día: hay unos 10 días para revisar la simulación.
 
+**Animaciones.** PiarApp prepara con `ffmpeg` un vídeo del último día cada 50 minutos, y los del mes y el año después de la limpieza de las 00:30. El primer día solo existe el del día. Se guardan en `animaciones/<cámara>/` y cuentan para el límite de espacio. Si una falla, se sigue dando la anterior y el motivo queda en `docker compose logs backend`.
+
 Las imágenes **no entran en los backups**; la ficha de cada cámara, sí. Para desactivarlo todo, vaciar `CAMARAS_CARPETA` y volver a levantar el backend. Las imágenes se quedan en su carpeta.
 
 ## Backups

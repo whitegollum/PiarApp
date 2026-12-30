@@ -1,4 +1,5 @@
 """Archivo de las imágenes de las cámaras: comprobarlas, ordenarlas, aligerarlas y vigilar el espacio.
+Los vídeos los crea animaciones_service.
 
 Requisitos y diseño: docs/especificaciones/webcams-requisitos.md y webcams-diseno-tecnico.md
 
@@ -10,6 +11,7 @@ import io
 import logging
 import os
 import re
+import shutil
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -82,6 +84,10 @@ def ruta_archivo(numero: int, instante: datetime) -> Path:
     return _raiz() / "archivo" / str(numero) / f"{instante.astimezone(timezone.utc):%Y/%m/%d/%H%M}.jpg"
 
 
+def carpeta_animaciones(numero: int) -> Path:
+    return _raiz() / "animaciones" / str(numero)
+
+
 def _hora_de_llegada(archivo: Path) -> datetime:
     nombre = _NOMBRE_ENTRADA.fullmatch(archivo.name)
     if not nombre:
@@ -137,17 +143,20 @@ def archivar(db: Session) -> int:
         return total
 
 
-def ultima_imagen(camara: Camara) -> Path | None:
-    """La más reciente, sin recorrer el archivo entero."""
+def ultima_imagen(camara: Camara) -> tuple[Path, datetime] | None:
+    """La más reciente y su hora, sin recorrer el archivo entero."""
     if camara.ultima_imagen_en:
         instante = camara.ultima_imagen_en
         if instante.tzinfo is None:  # SQLite no guarda la zona
             instante = instante.replace(tzinfo=timezone.utc)
         ruta = ruta_archivo(camara.numero, instante)
         if ruta.is_file():
-            return ruta
+            return ruta, instante
     # Si la cámara lleva días parada, la limpieza ha podido borrar justo esa: vale la última que quede
-    return _ultima_en(_raiz() / "archivo" / str(camara.numero), (r"\d{4}", r"\d{2}", r"\d{2}", r"\d{4}\.jpg"))
+    ruta = _ultima_en(_raiz() / "archivo" / str(camara.numero), (r"\d{4}", r"\d{2}", r"\d{2}", r"\d{4}\.jpg"))
+    if not ruta:
+        return None
+    return ruta, datetime.strptime("/".join(ruta.parts[-4:]), "%Y/%m/%d/%H%M.jpg").replace(tzinfo=timezone.utc)
 
 
 def _ultima_en(carpeta: Path, niveles: tuple[str, ...]) -> Path | None:
@@ -355,6 +364,8 @@ def dar_de_alta(db: Session, numero: int, slug: str, nombre: str, conservar_imag
     if not conservar_imagenes and imagenes_archivadas(numero):
         # Podrían ser de otro club que tuvo esta cámara
         raise ReglaIncumplida(f"La cámara {numero} tiene imágenes archivadas de antes")
+    if not conservar_imagenes:
+        shutil.rmtree(carpeta_animaciones(numero), ignore_errors=True)
     camara = Camara(club_id=club.id, numero=numero, nombre=nombre)
     db.add(camara)
     db.commit()

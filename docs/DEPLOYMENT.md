@@ -134,8 +134,17 @@ Recibe las imágenes de las webcams del ranchito. Va en un proyecto de Compose p
     sudo install -d -o 10001 -g 10001 -m 750 /srv/piarapp/camaras/entrada /srv/piarapp/ftp
     ```
 
-3.  Añadir al `.env` la dirección IP pública del servidor, no su nombre: `FTP_IP_PUBLICA=…`
-4.  Dar de alta cada cámara. La contraseña se enseña **una sola vez**:
+3.  Reservar los puertos 50000-50019. Linux los usa también para conexiones salientes, y con uno solo ocupado **el FTP no arranca**, por ejemplo tras un reinicio:
+
+    ```bash
+    echo 'net.ipv4.ip_local_reserved_ports = 50000-50019' | sudo tee /etc/sysctl.d/60-piarapp-ftp.conf
+    sudo sysctl -p /etc/sysctl.d/60-piarapp-ftp.conf
+    ```
+
+    Si `sysctl net.ipv4.ip_local_reserved_ports` ya daba otros puertos, inclúyelos también, separados por comas.
+
+4.  Añadir al `.env` la dirección IP pública del servidor, no su nombre: `FTP_IP_PUBLICA=…`
+5.  Dar de alta cada cámara. La contraseña se enseña **una sola vez**:
 
     ```bash
     docker compose --env-file .env -f ftp-camaras/docker-compose.yml build
@@ -143,7 +152,7 @@ Recibe las imágenes de las webcams del ranchito. Va en un proyecto de Compose p
     docker compose --env-file .env -f ftp-camaras/docker-compose.yml run --rm alta 2
     ```
 
-5.  Arrancarlo:
+6.  Arrancarlo:
 
     ```bash
     docker compose --env-file .env -f ftp-camaras/docker-compose.yml up -d --build

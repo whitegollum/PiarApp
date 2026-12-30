@@ -167,15 +167,19 @@ Recibe las imágenes de las webcams del ranchito. Va en un proyecto de Compose p
 
 **En cada cámara:** servidor, puerto 21, FTP sin cifrar, modo pasivo, usuario `camara1` o `camara2`, su contraseña, carpeta `/1` o `/2` y una foto cada 60 segundos.
 
-| Para | Orden, detrás de `docker compose --env-file .env -f ftp-camaras/docker-compose.yml` |
+| Para | Orden |
 |---|---|
-| Ver qué llega | `logs -f ftp` |
-| Cambiar una contraseña, sin reiniciar | `run --rm alta 1 --cambiar` |
-| Pararlo | `down` |
+| Crear la contraseña de una cámara | `docker compose --env-file .env -f ftp-camaras/docker-compose.yml run --rm alta 1` |
+| Cambiarla, sin reiniciar | `docker compose --env-file .env -f ftp-camaras/docker-compose.yml run --rm alta 1 --cambiar` |
+| Ver qué está llegando | `docker compose --env-file .env -f ftp-camaras/docker-compose.yml logs --tail 30 ftp` |
+| Arrancarlo | `docker compose --env-file .env -f ftp-camaras/docker-compose.yml up -d` |
+| Pararlo | `docker compose --env-file .env -f ftp-camaras/docker-compose.yml down` |
+
+Salvo la de pararlo, PiarApp enseña estas órdenes a un superadministrador, con el número de cada cámara, en **Configuración → Campo → Cómo configurarla**. No las ejecuta.
 
 | Variable de `.env` | Por defecto | Uso |
 |---|---|---|
-| `FTP_IP_PUBLICA` | Obligatoria | Dirección que se anuncia a las cámaras |
+| `FTP_IP_PUBLICA` | Obligatoria | Dirección que se anuncia a las cámaras. El backend también la lee, para enseñarla en la ayuda: tras cambiarla, `docker compose up -d backend` |
 | `FTP_MAX_ENTRADA_MB` | 500 | Imágenes pendientes por cámara. Al llenarse se rechazan las nuevas. **Si pruebas el FTP sin activar el archivo, 2048**: nadie las retira |
 | `FTP_MIN_LIBRE_GB` | 5 | Con menos espacio libre en el disco no acepta nada |
 | `CAMARAS_ENTRADA`, `FTP_CONFIG` | `/srv/piarapp/camaras/entrada`, `/srv/piarapp/ftp` | Carpetas del servidor |
@@ -188,7 +192,7 @@ PiarApp recoge cada 20 segundos lo que deja el servidor FTP, comprueba que es un
 
 1.  Añadir al `.env`: `CAMARAS_CARPETA=/srv/piarapp/camaras`
 2.  Desplegar el backend: `docker compose up -d --build backend`
-3.  Dar de alta cada cámara. El club se indica por su nombre corto, el de su dirección en PiarApp:
+3.  Asignar cada cámara a su club. Un superadministrador puede hacerlo en la versión 2, en **Configuración → Campo → Asignar a este club**. También desde el servidor, con el nombre corto del club, el de su dirección en PiarApp:
 
     ```bash
     docker compose exec backend python scripts/camaras.py alta 1 --club <nombre-corto> --nombre "Pista"
@@ -211,17 +215,17 @@ PiarApp recoge cada 20 segundos lo que deja el servidor FTP, comprueba que es un
 
 ### Origen de cada cámara
 
-Cada cámara tiene un solo origen, que se ve con `docker compose exec backend python scripts/camaras.py lista`:
+Cada cámara tiene un solo origen. El administrador del club lo elige en la versión 2, en **Configuración → Campo**, y se aplica en menos de un minuto. También se ve con `docker compose exec backend python scripts/camaras.py lista`:
 
 | Origen | Qué se archiva |
 |---|---|
-| `ftp` | Lo que envía la cámara. Es el que tiene al darla de alta |
-| `http` | Lo que PiarApp recoge de su dirección. Se elige activando la recogida |
+| `ftp` | Lo que envía la cámara. Es el que tiene al darla de alta en el servidor |
+| `http` | Lo que PiarApp recoge de su dirección, que hay que guardar antes |
 | `desactivada` | Nada, y los socios no la ven. Sus fotos anteriores se conservan |
 
 **Lo que llega por la otra vía se borra.** Lo que envía por FTP una cámara sin dar de alta se queda esperando.
 
-> **Al actualizar a esta versión:** una cámara que envía por FTP y tiene además la recogida activa queda en `http`, y se deja de guardar lo que envía. Si no es lo que quieres, para antes la recogida en Configuración → Campo.
+> **Al actualizar a esta versión:** una cámara que envía por FTP y tiene además la recogida activa queda en `http`, y se deja de guardar lo que envía. Si no es lo que quieres, elige **FTP** en Configuración → Campo.
 
 Para volver a una versión anterior, antes hay que deshacer el cambio en la base de datos: `docker compose exec backend alembic downgrade 7e4b2c9a6d13`.
 
@@ -236,7 +240,7 @@ Para una cámara que no puede enviar por FTP: el contenedor del backend le pide 
     ```
 
 2.  Añadirla al `.env` y ejecutar `docker compose up -d backend`.
-3.  Desplegar la versión 2 del frontal. En **Configuración → Campo → Recogida de imágenes**, escribir la dirección de la foto, **Probar**, **Guardar** y activar la recogida. Desde ese momento no se guarda lo que esa cámara envíe por FTP.
+3.  Desplegar la versión 2 del frontal, junto con el backend. En **Configuración → Campo**, elegir **HTTP** en la cámara, escribir la dirección de la foto, **Probar** y **Guardar y usar HTTP**. Desde ese momento no se guarda lo que esa cámara envíe por FTP.
 
 | Variable de `.env` | Por defecto | Uso |
 |---|---|---|

@@ -61,7 +61,7 @@ En cada pasada, cada 20 segundos, para cada cámara asignada a un club:
 
 | Ruta | Quién puede | Qué hace |
 |---|---|---|
-| `GET /api/clubes/{club_id}/camaras` | Administrador del club | `{ahora, camaras, libres}`. Incluye las desactivadas |
+| `GET /api/clubes/{club_id}/camaras` | Administrador del club | `{ahora, zona_horaria, camaras, libres}`. Incluye las desactivadas |
 | `PUT /api/clubes/{club_id}/camaras/{numero}` (nueva) | Administrador del club | Cambia `nombre`, `origen` o `url`, los que se envíen, en una sola operación |
 | `POST /api/clubes/{club_id}/camaras` (nueva) | **Superadministrador** | Asigna un número libre: `{numero, nombre, origen, url?}`. Devuelve 201 |
 | `POST /api/clubes/{club_id}/camaras/{numero}/recogida/probar` | Administrador del club | Como hoy, y también con la cámara desactivada |
@@ -69,7 +69,8 @@ En cada pasada, cada 20 segundos, para cada cámara asignada a un club:
 
 - **Cada cámara** trae `numero`, `nombre`, `origen`, `ultima_imagen_en`, `servidor` (solo el nombre), `tiene_url`, `recogida_intento_en`, `recogida_error`, y `ftp` con servidor, puerto, usuario y carpeta. Nunca la dirección completa ni la contraseña.
 - **`libres`** son los números sin club, con sus datos `ftp` y cuántas fotos tienen esperando. Va vacía para quien no es superadministrador (`ORI-12`).
-- **`ahora`** es la hora del servidor: el reloj del móvil puede ir mal.
+- **`ahora`** es la hora del servidor: el reloj del móvil puede ir mal. **`zona_horaria`**, añadida al construir, es la del club: sin ella, la pantalla no puede dar la hora de la última foto como la de los socios.
+- **Los errores 422 ya no repiten lo recibido,** en toda la API. Si faltaba un campo, la respuesta incluía el cuerpo entero, con la dirección y su clave.
 - **Las consultas de los socios no cambian**: dejan de incluir la cámara en cuanto se desactiva (`ORI-7`).
 
 | Caso | Respuesta |
@@ -146,7 +147,7 @@ No se pide ninguna excepción.
 - **La migración, sobre el esquema real en SQLite,** de ida y vuelta, con las cuatro combinaciones de los campos antiguos. Cada una da el origen esperado. La tabla rechaza un origen desconocido y `http` sin dirección, y conserva el límite de dos cámaras.
 - **Las copias antiguas:** leído en el código que un campo que falta toma su valor inicial. De ahí la traducción.
 
-**Falta por probar:** la migración en PostgreSQL, que hará la CI en el paso 1.
+- **La migración en PostgreSQL,** en la CI del paso 1.
 
 ## Orden de construcción
 
@@ -154,8 +155,8 @@ Cada paso es una rama y un PR, con sus pruebas:
 
 | Paso | Qué se entrega | Cubre | Estado |
 |---|---|---|---|
-| 1 | **Un solo origen**: campo, migración, copias, archivado, recogida y órdenes del VPS. La API actual sigue valiendo: activar la recogida pasa a HTTP, y pararla, a FTP. Se corrige el texto del interruptor | `ORI-1`, `ORI-3`, `ORI-4`, `ORI-8`, `ORI-15`, `ORI-16` | Construido en la rama `feat/webcams-origen`, sin integrar |
-| 2 | **Pantalla y API nuevas**: selector, desactivar, asignar, renombrar y ayuda del FTP. Se retira la ruta antigua. `FUNCTIONAL_SPECS.md` y `DEPLOYMENT.md` al día | `ORI-2`, `ORI-5` a `ORI-7`, `ORI-9` a `ORI-14`, `ORI-17`, `ORI-18` | Pendiente |
+| 1 | **Un solo origen**: campo, migración, copias, archivado, recogida y órdenes del VPS. La API actual sigue valiendo: activar la recogida pasa a HTTP, y pararla, a FTP. Se corrige el texto del interruptor | `ORI-1`, `ORI-3`, `ORI-4`, `ORI-8`, `ORI-15`, `ORI-16` | Hecho, integrado en `main` ([PR 24](https://github.com/whitegollum/PiarApp/pull/24)) |
+| 2 | **Pantalla y API nuevas**: selector, desactivar, asignar, renombrar y ayuda del FTP. Se retira la ruta antigua. `FUNCTIONAL_SPECS.md` y `DEPLOYMENT.md` al día | `ORI-2`, `ORI-5` a `ORI-7`, `ORI-9` a `ORI-14`, `ORI-17`, `ORI-18` | Construido en la rama `feat/webcams-origen-pantalla`, sin integrar |
 
 **Pruebas:**
 

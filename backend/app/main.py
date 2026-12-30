@@ -155,8 +155,10 @@ async def validation_exception_handler(request, exc: RequestValidationError):
         [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in errores],
     )
 
+    # Sin "input": si falta un campo es el cuerpo entero, con sus contraseñas o direcciones con clave.
     # jsonable_encoder: los errores de validadores propios incluyen excepciones en "ctx"
-    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errores)})
+    sin_valores = [{k: v for k, v in e.items() if k != "input"} for e in errores]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(sin_valores)})
 
 
 @app.exception_handler(ReglaIncumplida)

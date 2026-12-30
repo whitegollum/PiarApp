@@ -54,6 +54,7 @@ services:
       - CAMARAS_LIMPIEZA_SIMULADA=${CAMARAS_LIMPIEZA_SIMULADA:-true}
       - CAMARAS_CLAVE_CIFRADO=${CAMARAS_CLAVE_CIFRADO:-}
       - CAMARAS_REDES_PERMITIDAS=${CAMARAS_REDES_PERMITIDAS:-}
+      - FTP_IP_PUBLICA=${FTP_IP_PUBLICA:-}  # solo para enseñarla en la ayuda
     volumes:
       - piar_data:/app/data
       - piar_uploads:/app/uploads

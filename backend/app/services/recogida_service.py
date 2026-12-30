@@ -93,23 +93,6 @@ def servidor(camara: Camara) -> str | None:
         return None
 
 
-def configurar(db: Session, camara: Camara, url: str | None, activa: bool | None) -> None:
-    """Sin URL, conserva la que había; vacía, la borra. Con la recogida activa el origen es HTTP; parada, FTP."""
-    if url is not None:
-        url = url.strip()
-        if url:
-            validar_url(url)
-        camara.url_recogida = cifrar(url) if url else None
-        camara.recogida_intento_en = camara.recogida_error = None
-    if activa and not camara.url_recogida and url != "":
-        raise ReglaIncumplida("Escribe la dirección de la imagen antes de activar la recogida")
-    if activa is not None:
-        camara.origen = "http" if activa else "ftp"
-    if camara.origen == "http" and not camara.url_recogida:
-        camara.origen = "ftp"
-    db.commit()
-
-
 # ==================== DESCARGA ====================
 
 def _redes_permitidas() -> list:

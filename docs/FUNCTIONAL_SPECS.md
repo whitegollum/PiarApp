@@ -1005,9 +1005,8 @@ Sistema de visualización de cámaras RTSP/HLS en tiempo real integrado en la p�
 ### Visualización para Miembros
 
 **Ubicación:**
-- Pestaña "Resumen" de la página principal del club
-- Posicionado al final, antes del chat del asistente
-- Visible solo si hay URL configurada
+- Frontal clásico: pestaña "Resumen" de la página principal del club, al final, antes del chat del asistente. Visible solo si hay URL configurada
+- Versión 2: botón **Cámara** de Inicio. Si el club tiene webcams, está dentro de esa pantalla como **En directo** (sección 1.14)
 
 **Características del Reproductor:**
 - Aspect ratio 16:9 automático
@@ -1104,7 +1103,8 @@ Así queda con la limpieza diaria activada. Recién instalada solo simula, y no 
 
 - **Qué se puede obtener:** la imagen más reciente, con su hora, y tres animaciones en vídeo: último día, último mes y último año.
 - **Quién:** los socios activos del club, con sesión. No hay direcciones públicas.
-- **Cómo:** `GET /api/clubes/{club_id}/camaras/{numero}/imagen?vista=reciente|dia|mes|anio`. Qué webcams hay y la hora de su última imagen: `GET /api/clubes/{club_id}/camaras/ultimas`. En la versión 2, los socios las ven en **Club → Webcams**: la última foto, con su hora y un aviso si tiene más de 10 minutos, y las tres animaciones. El frontal clásico no las enseña.
+- **Cómo:** `GET /api/clubes/{club_id}/camaras/{numero}/imagen?vista=reciente|dia|mes|anio`. Qué webcams hay y la hora de su última imagen: `GET /api/clubes/{club_id}/camaras/ultimas`. El frontal clásico no las enseña.
+- **Dónde se ven, en la versión 2:** Inicio muestra la última foto de cada webcam, con su hora y un aviso si tiene más de 10 minutos, y busca otra cada 5 minutos. Al tocarla se abre **Webcams**, que también está en el menú **Club**: ahí se actualiza cada minuto y están las tres animaciones. El botón **Cámara** de Inicio abre esa misma pantalla, con el vídeo en directo como una vista más si el club lo tiene. Sin webcams, la tarjeta no aparece y el botón abre el vídeo en directo.
 - **De dónde salen sus fotos:** en la versión 2, en Configuración → Campo, un administrador del club elige para cada cámara **Desactivada**, **FTP** (la cámara las envía) o **HTTP** (PiarApp las pide a una dirección). Cada una usa una sola vía, y lo que llegue por la otra se borra. Al cambiar, las fotos guardadas se conservan. La dirección se guarda cifrada y no se vuelve a enseñar.
 - **Asignar una cámara a un club:** solo un superadministrador, en la misma pantalla, que le dice cuántas fotos hay esperando. La contraseña del FTP se crea en el servidor: una ventana de ayuda da los comandos.
 - **Copia de seguridad:** no incluye las imágenes ni las animaciones.

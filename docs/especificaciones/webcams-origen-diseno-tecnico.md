@@ -156,7 +156,7 @@ Cada paso es una rama y un PR, con sus pruebas:
 | Paso | Qué se entrega | Cubre | Estado |
 |---|---|---|---|
 | 1 | **Un solo origen**: campo, migración, copias, archivado, recogida y órdenes del VPS. La API actual sigue valiendo: activar la recogida pasa a HTTP, y pararla, a FTP. Se corrige el texto del interruptor | `ORI-1`, `ORI-3`, `ORI-4`, `ORI-8`, `ORI-15`, `ORI-16` | Hecho, integrado en `main` ([PR 24](https://github.com/whitegollum/PiarApp/pull/24)) |
-| 2 | **Pantalla y API nuevas**: selector, desactivar, asignar, renombrar y ayuda del FTP. Se retira la ruta antigua. `FUNCTIONAL_SPECS.md` y `DEPLOYMENT.md` al día | `ORI-2`, `ORI-5` a `ORI-7`, `ORI-9` a `ORI-14`, `ORI-17`, `ORI-18` | Construido en la rama `feat/webcams-origen-pantalla`, sin integrar |
+| 2 | **Pantalla y API nuevas**: selector, desactivar, asignar, renombrar y ayuda del FTP. Se retira la ruta antigua. `FUNCTIONAL_SPECS.md` y `DEPLOYMENT.md` al día | `ORI-2`, `ORI-5` a `ORI-7`, `ORI-9` a `ORI-14`, `ORI-17`, `ORI-18` | Hecho, integrado en `main` ([PR 25](https://github.com/whitegollum/PiarApp/pull/25)) |
 
 **Pruebas:**
 

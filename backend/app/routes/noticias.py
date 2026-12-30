@@ -30,10 +30,6 @@ async def crear_noticia(
 ):
     """Crear nueva noticia en el club (solo administradores)"""
     
-    # Log datos recibidos
-    logger.info(f"[CREATE NOTICIA] Club ID: {club_id}, User: {current_user.email}")
-    logger.info(f"[CREATE NOTICIA] Data: {noticia_create.model_dump()}")
-    
     # Verificar que el club existe
     club = db.query(Club).filter(Club.id == club_id).first()
     
@@ -60,6 +56,7 @@ async def crear_noticia(
     db.add(nueva_noticia)
     db.commit()
     db.refresh(nueva_noticia)
+    logger.info("Noticia %s creada en el club %s por el usuario %s", nueva_noticia.id, club_id, current_user.id)
     
     return NoticiaResponse.model_validate(nueva_noticia)
 

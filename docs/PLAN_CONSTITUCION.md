@@ -41,7 +41,8 @@
 - **2.2 Pruebas sobre la base real** · `DAT-5`, parte de `CAL-2` · Hecho ([PR 10](https://github.com/whitegollum/PiarApp/pull/10)). Toda la batería pasa en PostgreSQL y en SQLite, con las tablas creadas por las migraciones.
 
 **2.3 Lo que quedó de las fases 1 y 2** · `CFG-6`, `ORG-5`, `ORG-7`, `CAL-2`, `CAL-7` · S
-- Al crear una noticia, el registro guarda el correo de quien la escribe y el texto completo (`routes/noticias.py`). Dejar solo los identificadores.
+- Hecho: al crear una noticia, el registro ya no guarda el correo de quien la escribe ni el texto.
+- El asistente registra el principio de cada respuesta, los datos con los que llama a sus herramientas (`agent/providers/openai_oauth.py`) y el texto de los errores que recibe (`agent/tools.py` y el mismo proveedor). Pueden incluir correos o códigos de acceso. Dejar solo identificadores, nombres de herramienta y códigos de estado.
 - `routes/documentacion.py` comprueba por su cuenta si quien pide administra un club del titular. Llevarlo a `dependencies.py`.
 - El estado de la pertenencia es texto libre. Declararlo una sola vez, como los roles.
 - Llevar a `tests/ayudas.py` el registro y el acceso, que se repiten en varios archivos de pruebas.

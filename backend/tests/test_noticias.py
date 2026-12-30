@@ -1,8 +1,10 @@
+import logging
+
 import pytest
 import uuid
 import httpx
 from app.main import app
-from tests.ayudas import hacer_superadmin
+from tests.ayudas import cabeceras, crear_club, crear_usuario, hacer_superadmin, unir
 
 # Helper to create a unique user and get token
 async def create_user_and_login(client, email=None, make_superadmin=False):
@@ -177,3 +179,23 @@ async def test_noticias_permissions():
             headers={"Authorization": f"Bearer {token_user2}"}
         )
         assert resp_create.status_code == 403
+
+
+def test_crear_una_noticia_no_registra_datos_personales(client, db, caplog):
+    """CFG-6: en el registro van identificadores, no correos ni textos."""
+    caplog.set_level(logging.DEBUG)
+    ana = crear_usuario(db, "ana-privada")
+    club = crear_club(db, "club-registro", ana)
+    unir(db, ana, club, "administrador")
+
+    r = client.post(
+        f"/api/clubes/{club.id}/noticias",
+        json={"titulo": "Titulo reservado", "contenido": "Contenido reservado para socios"},
+        headers=cabeceras(ana),
+    )
+
+    assert r.status_code == 200, r.text
+    assert "ana-privada" not in caplog.text
+    assert "reservado" not in caplog.text
+    # Sin esta línea, la prueba pasaría aunque no se capturase nada
+    assert f"Noticia {r.json()['id']} creada en el club {club.id} por el usuario {ana.id}" in caplog.text

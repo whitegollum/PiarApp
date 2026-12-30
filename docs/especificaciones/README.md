@@ -66,5 +66,6 @@ No se va a reescribir de golpe. Cuando una función nueva toque un área:
 
 | Función | Prefijo | Documentos | Estado |
 |---|---|---|---|
-| Webcams del ranchito | `CAM` | [Requisitos](webcams-requisitos.md) · [Diseño](webcams-diseno-tecnico.md) | **En construcción**, aprobado el 2026-12-30. Pasos 1, 3 y 4 de 5 integrados: servidor FTP, archivo, y animaciones con su endpoint. Prueba de 48 horas aplazada. Faltan los datos del router |
+| Webcams del ranchito | `CAM` | [Requisitos](webcams-requisitos.md) · [Diseño](webcams-diseno-tecnico.md) | **En construcción**, aprobado el 2026-12-30. Pasos 1, 3, 4 y 5 de 5 integrados: servidor FTP, archivo, animaciones con su endpoint, y recogida por URL. Falta el paso 2, la prueba de 48 horas. Faltan los datos del router |
+| Pantalla de las webcams | `VIS` | [Requisitos](webcams-pantalla-requisitos.md) · [Diseño](webcams-pantalla-diseno-tecnico.md) | **En construcción**, aprobado el 2026-12-30 |
 | Entrar en Robots con la cuenta de PiarApp | `SSO` | [Petición y contrato](peticion-piarapp.md) | Integrado en `main` ([PR 9](https://github.com/whitegollum/PiarApp/pull/9)). Falta repasar «Se da por hecho cuando» |

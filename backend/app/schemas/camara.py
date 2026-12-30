@@ -5,6 +5,19 @@ from typing import Optional
 from pydantic import BaseModel
 
 
+class WebcamResponse(BaseModel):
+    """Lo que ve un socio. Nada de la recogida."""
+    numero: int
+    nombre: str
+    ultima_imagen_en: Optional[datetime] = None
+
+
+class WebcamsResponse(BaseModel):
+    ahora: datetime  # del servidor: el reloj de un móvil puede ir mal
+    zona_horaria: str
+    camaras: list[WebcamResponse]
+
+
 class RecogidaResponse(BaseModel):
     """Configuración de la recogida por URL. De la URL solo sale el servidor."""
     numero: int

@@ -225,7 +225,7 @@ Hay que añadir el modelo a la lista de `data_transfer.py`, para que la ficha en
 
 - Los permisos los comprueba `requiere_miembro`, como en el resto de rutas de club.
 - `vista` es una lista cerrada y `numero` un entero. Nunca se construye una ruta con texto que mande el usuario.
-- Se responde con `Cache-Control: private`, y sin guardar en caché la imagen más reciente.
+- Se responde con `Cache-Control: private, no-store`, también en los vídeos: si se guardaran, el navegador se los daría a otra cuenta que entrara después.
 - La sesión va en una cabecera, que las etiquetas `<img>` y `<video>` no pueden enviar. El frontal descarga el archivo con `api.blob`, que ya existe en la versión 2.
 - Nada de esto se sirve desde `/uploads`, que es público.
 
@@ -310,9 +310,9 @@ Cada paso es una rama y un PR, con sus pruebas:
 |---|---|---|---|
 | 1 | **Servidor FTP** con su contenedor y sus pruebas, en la integración continua | `CAM-1` a `CAM-5`, `CAM-17`, `CAM-19`, `CAM-21`, `CAM-22`, `CAM-34` | Hecho, integrado en `main` ([PR 11](https://github.com/whitegollum/PiarApp/pull/11)) |
 | 2 | **Prueba de 48 horas** en el VPS con las dos cámaras. No hay código nuevo. Con el límite de entrada en 2 GB por cámara, porque aún no hay archivado | `CAM-24`, `CAM-29` | Aplazado. Puede hacerse ya con el archivo en marcha |
-| 3 | **Ficha, archivado, limpieza y límite de espacio**, con la limpieza en simulación | `CAM-6` a `CAM-16`, `CAM-18`, `CAM-28` | Hecho, integrado en `main` ([PR 12](https://github.com/whitegollum/PiarApp/pull/12)). Sin desplegar |
-| 4 | **Animaciones y endpoint**, y corrección de `FUNCTIONAL_SPECS.md`, que dice que no se guardan imágenes | `CAM-23`, `CAM-25`, `CAM-30` a `CAM-33` | Hecho, integrado en `main` ([PR 13](https://github.com/whitegollum/PiarApp/pull/13)). Sin desplegar |
-| 5 | **Recogida por URL**: configuración, prueba, tarea y pantalla en la versión 2 | `CAM-35` a `CAM-41` | Pendiente |
+| 3 | **Ficha, archivado, limpieza y límite de espacio**, con la limpieza en simulación | `CAM-6` a `CAM-16`, `CAM-18`, `CAM-28` | Hecho, integrado en `main` ([PR 12](https://github.com/whitegollum/PiarApp/pull/12)). Desplegado |
+| 4 | **Animaciones y endpoint**, y corrección de `FUNCTIONAL_SPECS.md`, que dice que no se guardan imágenes | `CAM-23`, `CAM-25`, `CAM-30` a `CAM-33` | Hecho, integrado en `main` ([PR 13](https://github.com/whitegollum/PiarApp/pull/13)). Desplegado |
+| 5 | **Recogida por URL**: configuración, prueba, tarea y pantalla en la versión 2 | `CAM-35` a `CAM-41` | Hecho, integrado en `main` ([PR 15](https://github.com/whitegollum/PiarApp/pull/15)). Sin desplegar |
 
 - **La limpieza se activa a los pocos días del paso 3**, tras revisar la simulación: sin ella se acumulan 0,9 GB diarios.
 - `CAM-27` (P2), el alta de cámaras desde PiarApp, queda para más adelante. `CAM-20` y `CAM-26` están retirados.

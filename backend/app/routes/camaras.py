@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from email.utils import format_datetime
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from fastapi.responses import FileResponse
@@ -11,8 +12,11 @@ from app.config import settings
 from app.database.db import get_db
 from app.dependencies import requiere_admin, requiere_miembro
 from app.models.camara import Camara
+from app.models.club import Club
 from app.models.usuario import Usuario
-from app.schemas.camara import PruebaRequest, PruebaResponse, RecogidaResponse, RecogidaUpdate
+from app.schemas.camara import (
+    PruebaRequest, PruebaResponse, RecogidaResponse, RecogidaUpdate, WebcamResponse, WebcamsResponse,
+)
 from app.services import animaciones_service, camaras_service, recogida_service
 from app.utils.errores import ReglaIncumplida
 
@@ -27,6 +31,32 @@ def _camara(db: Session, club_id: int, numero: int) -> Camara:
     if not camara:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Cámara no encontrada")
     return camara
+
+
+def _activas(db: Session, club_id: int) -> list[Camara]:
+    """Son dos como mucho: no hace falta paginar."""
+    return db.query(Camara).filter(Camara.club_id == club_id, Camara.activa.is_(True)).order_by(Camara.numero).all()
+
+
+def _zona(nombre: str | None) -> str:
+    """Una que exista: con otra, el navegador no puede dar la hora."""
+    try:
+        return ZoneInfo(nombre or "").key
+    except (KeyError, ValueError, OSError):
+        return "Europe/Madrid"
+
+
+@router.get("/{club_id}/camaras/ultimas", response_model=WebcamsResponse)
+def ultimas_imagenes(club_id: int, current_user: Usuario = Depends(requiere_miembro), db: Session = Depends(get_db)):
+    """Webcams del club y hora de su última imagen. La lista va vacía si no hay o si están desactivadas en el servidor."""
+    camaras = []
+    for c in _activas(db, club_id) if settings.camaras_dir else []:
+        # No basta con el campo de la ficha: la limpieza ha podido borrar esa imagen
+        ultima = camaras_service.ultima_imagen(c)
+        camaras.append(WebcamResponse(
+            numero=c.numero, nombre=c.nombre, ultima_imagen_en=ultima[1].astimezone(timezone.utc) if ultima else None))
+    return WebcamsResponse(
+        ahora=datetime.now(timezone.utc), zona_horaria=_zona(db.get(Club, club_id).zona_horaria), camaras=camaras)
 
 
 @router.get(
@@ -58,15 +88,16 @@ def obtener_imagen(
         if not ultima:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Esta cámara todavía no ha enviado ninguna imagen")
         ruta, instante = ultima
-        tipo, cache = "image/jpeg", "private, no-store"
+        tipo = "image/jpeg"
     else:
         ruta = animaciones_service.ruta(numero, vista) if settings.camaras_dir else None
         if not ruta or not ruta.is_file():
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Todavía no hay imágenes para esta animación")
         instante = datetime.fromtimestamp(ruta.stat().st_mtime, timezone.utc)
-        tipo, cache = "video/mp4", "private, max-age=600"
+        tipo = "video/mp4"
+    # Sin guardar: el navegador se lo daría también a otra cuenta que entrara después
     return FileResponse(ruta, media_type=tipo, headers={
-        "Cache-Control": cache, "Last-Modified": format_datetime(instante, usegmt=True)})
+        "Cache-Control": "private, no-store", "Last-Modified": format_datetime(instante, usegmt=True)})
 
 
 # ==================== RECOGIDA POR URL ====================
@@ -83,9 +114,8 @@ def _recogida(camara: Camara) -> RecogidaResponse:
 
 @router.get("/{club_id}/camaras", response_model=list[RecogidaResponse])
 def listar_camaras(club_id: int, current_user: Usuario = Depends(requiere_admin), db: Session = Depends(get_db)):
-    """Cámaras del club y cómo va su recogida. Son dos como mucho."""
-    camaras = db.query(Camara).filter(Camara.club_id == club_id, Camara.activa.is_(True)).order_by(Camara.numero)
-    return [_recogida(c) for c in camaras]
+    """Cámaras del club y cómo va su recogida."""
+    return [_recogida(c) for c in _activas(db, club_id)]
 
 
 @router.put("/{club_id}/camaras/{numero}/recogida", response_model=RecogidaResponse)

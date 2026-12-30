@@ -10,6 +10,10 @@ class ReglaIncumplida(Exception):
     """La lanzan los servicios, que no conocen HTTP. main.py la convierte en un 400 con su texto."""
 
 
+class Conflicto(Exception):
+    """Como la anterior, cuando lo impide el estado actual de los datos: un 409 con su texto."""
+
+
 def error_interno(mensaje: str, status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR) -> HTTPException:
     """Para usar dentro de un except: `raise error_interno("Error al crear la copia") from e`."""
     logger.exception(mensaje)

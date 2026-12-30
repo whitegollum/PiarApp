@@ -6,8 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.models.invitado import InvitadoSesion
 from app.models.club import Club
-from app.services.canal_service import CanalService, _es_sub_canal_valido
+from app.services.canal_service import CanalService, poner_tecnologia, tecnologia_al_entrar, turno_del_club
 from app.services.nombre_generator import generar_nombre_cerdo
+from app.schemas.canal import Tecnologia
+from app.utils.errores import Conflicto
 
 logger = logging.getLogger(__name__)
 
@@ -78,23 +80,35 @@ class InvitadoService:
         sesion: InvitadoSesion,
         canal_numero: int,
         sub_canal: str | None = None,
+        tecnologia: Tecnologia | None = None,
     ) -> InvitadoSesion:
         """Ocupa un canal (opcionalmente una subfrecuencia), liberando automáticamente el anterior si lo hubiera."""
-        if not _es_sub_canal_valido(canal_numero, sub_canal):
-            raise ValueError(f"Subfrecuencia '{sub_canal}' no válida para el Canal {canal_numero}")
+        tecnologia = tecnologia_al_entrar(canal_numero, sub_canal, tecnologia)
+        with turno_del_club(db, sesion.club_id):
+            sesion.canal_numero = canal_numero
+            sesion.sub_canal = sub_canal
+            sesion.tecnologia = tecnologia
+            sesion.en_vuelo = False
+            sesion.last_active = datetime.utcnow()
+            db.commit()
+        return sesion
 
-        sesion.canal_numero = canal_numero
-        sesion.sub_canal = sub_canal
-        sesion.en_vuelo = False
-        sesion.last_active = datetime.utcnow()
-        db.commit()
-        db.refresh(sesion)
+    @staticmethod
+    def cambiar_tecnologia(db: Session, sesion: InvitadoSesion, tecnologia: Tecnologia) -> InvitadoSesion:
+        """El invitado cambia de gafas sin salir de su canal"""
+        with turno_del_club(db, sesion.club_id):
+            if sesion.canal_numero is None:
+                raise Conflicto("No estás en ningún canal")
+            poner_tecnologia(sesion, tecnologia)
+            sesion.last_active = datetime.utcnow()
+            db.commit()
         return sesion
 
     @staticmethod
     def liberar_canal(db: Session, sesion: InvitadoSesion) -> InvitadoSesion:
         sesion.canal_numero = None
         sesion.sub_canal = None
+        sesion.tecnologia = None
         sesion.en_vuelo = False
         sesion.last_active = datetime.utcnow()
         db.commit()
@@ -103,27 +117,14 @@ class InvitadoService:
 
     @staticmethod
     def toggle_vuelo(db: Session, sesion: InvitadoSesion) -> InvitadoSesion:
-        if sesion.canal_numero is None:
-            raise ValueError("No estás en ningún canal")
-
-        if sesion.en_vuelo:
-            sesion.en_vuelo = False
-        else:
-            if CanalService.hay_otro_volando(
-                db,
-                sesion.club_id,
-                sesion.canal_numero,
-                excluir_usuario_id=None,
-                mi_sub_canal=sesion.sub_canal,
-                excluir_invitado_token=sesion.token,
-            ):
-                raise ValueError("Hay otro piloto volando en este canal")
-
-            sesion.en_vuelo = True
-
-        sesion.last_active = datetime.utcnow()
-        db.commit()
-        db.refresh(sesion)
+        with turno_del_club(db, sesion.club_id):
+            if sesion.canal_numero is None:
+                raise Conflicto("No estás en ningún canal")
+            if not sesion.en_vuelo:
+                CanalService.comprobar_despegue(db, sesion)
+            sesion.en_vuelo = not sesion.en_vuelo
+            sesion.last_active = datetime.utcnow()
+            db.commit()
         return sesion
 
     @staticmethod

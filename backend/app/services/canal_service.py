@@ -1,13 +1,15 @@
 """Servicio de Canales - Coordinación de frecuencias entre pilotos"""
-from sqlalchemy import or_
+from contextlib import contextmanager
 from sqlalchemy.orm import Session
-from typing import Optional
+from typing import Iterator, Literal, Optional, Union
 import logging
 
 from app.models.canal import CanalOcupacion
+from app.models.club import Club
 from app.models.invitado import InvitadoSesion
 from app.models.usuario import Usuario
-from app.schemas.canal import CanalEstado, CanalUsuario, CanalesPanel
+from app.schemas.canal import CanalEstado, CanalUsuario, CanalesPanel, Tecnologia
+from app.utils.errores import Conflicto
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +27,62 @@ def _es_sub_canal_valido(canal_numero: int, sub_canal: Optional[str]) -> bool:
     if sub_canal is None:
         return True
     return sub_canal in SUB_CANALES_VALIDOS.get(canal_numero, set())
+
+
+# Un socio o un invitado: los dos tienen canal_numero, sub_canal, tecnologia y en_vuelo
+Piloto = Union[CanalOcupacion, InvitadoSesion]
+
+
+def interferencia(a: Piloto, b: Piloto) -> Optional[Literal["segura", "posible"]]:
+    """Si dos pilotos del mismo club se estorban. Los canales van numerados por frecuencia."""
+    distancia = abs(a.canal_numero - b.canal_numero)
+    if distancia == 0:
+        frecuencias_distintas = a.sub_canal and b.sub_canal and a.sub_canal != b.sub_canal
+        return None if frecuencias_distintas else "segura"
+    if distancia > 1:
+        return None
+    if a.tecnologia is None or b.tecnologia is None:
+        return "posible"
+    return "segura" if a.tecnologia != b.tecnologia else None
+
+
+def tecnologia_al_entrar(
+    canal_numero: int, sub_canal: Optional[str], tecnologia: Optional[Tecnologia]
+) -> Optional[Tecnologia]:
+    """Comprueba la frecuencia pedida y devuelve la tecnología que se guarda."""
+    if not _es_sub_canal_valido(canal_numero, sub_canal):
+        raise Conflicto(f"Subfrecuencia '{sub_canal}' no válida para el Canal {canal_numero}")
+    if sub_canal is None:
+        return tecnologia
+    if tecnologia == "analogico":
+        raise Conflicto(f"{sub_canal} solo existe en DJI O4, que es digital")
+    return "digital"
+
+
+def poner_tecnologia(piloto: Piloto, tecnologia: Tecnologia) -> None:
+    if piloto.tecnologia == tecnologia:
+        return
+    if piloto.en_vuelo:
+        raise Conflicto("Aterriza antes de cambiar de gafas")
+    piloto.tecnologia = tecnologia_al_entrar(piloto.canal_numero, piloto.sub_canal, tecnologia)
+
+
+@contextmanager
+def turno_del_club(db: Session, club_id: int) -> Iterator[None]:
+    """Las operaciones de canales de un club, de una en una (CNL-23).
+
+    Lo que se lee dentro ya incluye lo que guardó la anterior. El bloqueo se suelta siempre al
+    salir, también si no se guarda nada: las rutas son `async def`, y una petición que lo esperase
+    pararía el bucle de eventos, sin el que la que lo tiene no podría cerrar su sesión.
+    SQLite no bloquea filas.
+    """
+    # key_share=True es FOR NO KEY UPDATE: no frena a quien crea algo que solo apunta al club
+    db.query(Club.id).filter(Club.id == club_id).with_for_update(key_share=True).first()
+    db.expire_all()
+    try:
+        yield
+    finally:
+        db.rollback()  # Tras un commit no deshace nada
 
 
 class CanalService:
@@ -59,6 +117,7 @@ class CanalService:
                         en_vuelo=ocup.en_vuelo,
                         es_invitado=False,
                         sub_canal=ocup.sub_canal,
+                        tecnologia=ocup.tecnologia,
                     ))
                     if ocup.en_vuelo:
                         en_vuelo = True
@@ -72,6 +131,7 @@ class CanalService:
                         en_vuelo=inv.en_vuelo,
                         es_invitado=True,
                         sub_canal=inv.sub_canal,
+                        tecnologia=inv.tecnologia,
                     ))
                     if inv.en_vuelo:
                         en_vuelo = True
@@ -87,48 +147,49 @@ class CanalService:
         return CanalesPanel(canales=canales)
 
     @staticmethod
+    def _mi_ocupacion(db: Session, club_id: int, usuario_id: int) -> Optional[CanalOcupacion]:
+        return db.query(CanalOcupacion).filter(
+            CanalOcupacion.club_id == club_id,
+            CanalOcupacion.usuario_id == usuario_id
+        ).first()
+
+    @staticmethod
     def ocupar_canal(
         db: Session,
         club_id: int,
         canal_numero: int,
         usuario_id: int,
         sub_canal: Optional[str] = None,
-    ) -> CanalOcupacion:
+        tecnologia: Optional[Tecnologia] = None,
+    ) -> None:
         """Un usuario ocupa un canal (opcionalmente una subfrecuencia del canal)"""
-        if not _es_sub_canal_valido(canal_numero, sub_canal):
-            raise ValueError(f"Subfrecuencia '{sub_canal}' no válida para el Canal {canal_numero}")
+        tecnologia = tecnologia_al_entrar(canal_numero, sub_canal, tecnologia)
+        with turno_del_club(db, club_id):
+            actual = CanalService._mi_ocupacion(db, club_id, usuario_id)
+            if actual is None:
+                db.add(CanalOcupacion(
+                    club_id=club_id,
+                    canal_numero=canal_numero,
+                    sub_canal=sub_canal,
+                    tecnologia=tecnologia,
+                    usuario_id=usuario_id,
+                    en_vuelo=False
+                ))
+            elif (actual.canal_numero, actual.sub_canal) != (canal_numero, sub_canal):
+                raise Conflicto(f"Ya estás en el Canal {actual.canal_numero}. Sal de él antes de entrar en otro.")
+            elif tecnologia:
+                poner_tecnologia(actual, tecnologia)
+            db.commit()
 
-        # Verificar que no esté ya en este canal/subfrecuencia
-        existente = db.query(CanalOcupacion).filter(
-            CanalOcupacion.club_id == club_id,
-            CanalOcupacion.canal_numero == canal_numero,
-            CanalOcupacion.sub_canal == sub_canal,
-            CanalOcupacion.usuario_id == usuario_id
-        ).first()
-
-        if existente:
-            return existente
-
-        # Verificar que no esté en otro canal del mismo club
-        en_otro_canal = db.query(CanalOcupacion).filter(
-            CanalOcupacion.club_id == club_id,
-            CanalOcupacion.usuario_id == usuario_id
-        ).first()
-
-        if en_otro_canal:
-            raise ValueError(f"Ya estás en el Canal {en_otro_canal.canal_numero}. Sal de él antes de entrar en otro.")
-
-        ocupacion = CanalOcupacion(
-            club_id=club_id,
-            canal_numero=canal_numero,
-            sub_canal=sub_canal,
-            usuario_id=usuario_id,
-            en_vuelo=False
-        )
-        db.add(ocupacion)
-        db.commit()
-        db.refresh(ocupacion)
-        return ocupacion
+    @staticmethod
+    def cambiar_tecnologia(db: Session, club_id: int, usuario_id: int, tecnologia: Tecnologia) -> None:
+        """El usuario cambia de gafas sin salir de su canal"""
+        with turno_del_club(db, club_id):
+            ocupacion = CanalService._mi_ocupacion(db, club_id, usuario_id)
+            if ocupacion is None:
+                raise Conflicto("No estás en ningún canal")
+            poner_tecnologia(ocupacion, tecnologia)
+            db.commit()
 
     @staticmethod
     def liberar_canal(db: Session, club_id: int, canal_numero: int, usuario_id: int) -> bool:
@@ -147,74 +208,48 @@ class CanalService:
         return True
 
     @staticmethod
-    def toggle_vuelo(db: Session, club_id: int, canal_numero: int, usuario_id: int) -> Optional[CanalOcupacion]:
-        """Toggle del estado de vuelo en un canal"""
-        ocupacion = db.query(CanalOcupacion).filter(
-            CanalOcupacion.club_id == club_id,
-            CanalOcupacion.canal_numero == canal_numero,
-            CanalOcupacion.usuario_id == usuario_id
-        ).first()
-
-        if not ocupacion:
-            return None
-
-        if ocupacion.en_vuelo:
-            # El piloto que está volando libera el canal
-            ocupacion.en_vuelo = False
+    def toggle_vuelo(db: Session, club_id: int, canal_numero: int, usuario_id: int) -> None:
+        """Despega o aterriza en un canal"""
+        with turno_del_club(db, club_id):
+            ocupacion = CanalService._mi_ocupacion(db, club_id, usuario_id)
+            if ocupacion is None or ocupacion.canal_numero != canal_numero:
+                raise Conflicto("No estás en este canal")
+            if not ocupacion.en_vuelo:
+                CanalService.comprobar_despegue(db, ocupacion)
+            ocupacion.en_vuelo = not ocupacion.en_vuelo
             db.commit()
-            db.refresh(ocupacion)
-            return ocupacion
-        else:
-            if CanalService.hay_otro_volando(db, club_id, canal_numero, usuario_id, ocupacion.sub_canal):
-                return None  # No puede volar, hay otro volando en una frecuencia que interfiere
-
-            ocupacion.en_vuelo = True
-            db.commit()
-            db.refresh(ocupacion)
-            return ocupacion
 
     @staticmethod
-    def hay_otro_volando(
-        db: Session,
-        club_id: int,
-        canal_numero: int,
-        excluir_usuario_id: Optional[int],
-        mi_sub_canal: Optional[str],
-        excluir_invitado_token: Optional[str] = None,
-    ) -> bool:
+    def comprobar_despegue(db: Session, piloto: Piloto) -> None:
+        """Falla si vuela alguien que interfiere. Solo vale dentro de `turno_del_club`."""
+        impide = CanalService.quien_impide_volar(db, piloto)
+        if impide:
+            nombre, canal = impide
+            raise Conflicto(f"{nombre} está volando en el canal {canal} (R{canal}) e interfiere contigo")
+
+    @staticmethod
+    def quien_impide_volar(db: Session, piloto: Piloto) -> Optional[tuple[str, int]]:
+        """Nombre y canal de quien vuela e interfiere con seguridad; el de canal más cercano primero.
+
+        `piloto` está en tierra, así que no aparece entre los que vuelan.
+        Una interferencia posible avisa en las pantallas, pero no impide despegar (CNL-28).
         """
-        Comprueba si hay otro piloto (socio o invitado) volando en el mismo canal
-        que interfiera con `mi_sub_canal`. Dos subfrecuencias distintas del mismo
-        canal (p.ej. O4-5 y O4-6) no interfieren entre sí; cualquier otra
-        combinación (misma subfrecuencia, o alguna de las dos sin subfrecuencia)
-        sí interfiere.
-        """
-        def interfiere(otro_sub_canal: Optional[str]) -> bool:
-            return mi_sub_canal is None or otro_sub_canal is None or otro_sub_canal == mi_sub_canal
+        volando = db.query(CanalOcupacion, Usuario.nombre_completo).join(
+            Usuario, CanalOcupacion.usuario_id == Usuario.id
+        ).filter(
+            CanalOcupacion.club_id == piloto.club_id, CanalOcupacion.en_vuelo.is_(True)
+        ).order_by(CanalOcupacion.id).all()
+        volando += db.query(InvitadoSesion, InvitadoSesion.nombre).filter(
+            InvitadoSesion.club_id == piloto.club_id,
+            InvitadoSesion.canal_numero.isnot(None),
+            InvitadoSesion.en_vuelo.is_(True),
+        ).order_by(InvitadoSesion.created_at, InvitadoSesion.token).all()
 
-        query_socios = db.query(CanalOcupacion).filter(
-            CanalOcupacion.club_id == club_id,
-            CanalOcupacion.canal_numero == canal_numero,
-            CanalOcupacion.en_vuelo == True,
-        )
-        if excluir_usuario_id is not None:
-            query_socios = query_socios.filter(CanalOcupacion.usuario_id != excluir_usuario_id)
-        for otro in query_socios.all():
-            if interfiere(otro.sub_canal):
-                return True
-
-        query_invitados = db.query(InvitadoSesion).filter(
-            InvitadoSesion.club_id == club_id,
-            InvitadoSesion.canal_numero == canal_numero,
-            InvitadoSesion.en_vuelo == True,
-        )
-        if excluir_invitado_token is not None:
-            query_invitados = query_invitados.filter(InvitadoSesion.token != excluir_invitado_token)
-        for otro in query_invitados.all():
-            if interfiere(otro.sub_canal):
-                return True
-
-        return False
+        impiden = [
+            (nombre, otro.canal_numero) for otro, nombre in volando
+            if interferencia(piloto, otro) == "segura"
+        ]
+        return min(impiden, key=lambda i: abs(i[1] - piloto.canal_numero), default=None)
 
     @staticmethod
     def reset_canales(db: Session, club_id: int) -> int:

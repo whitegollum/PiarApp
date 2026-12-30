@@ -64,7 +64,8 @@ Despegar, entrar y cambiar de tecnología bloquean primero la fila del club, con
 - Dos operaciones de canales del mismo club esperan una a otra. Las de otros clubes no.
 - Ese bloqueo no frena crear noticias o eventos del club, que solo consultan su clave.
 - La reserva propia se lee **después** del bloqueo. El invitado ya viene leído de la ruta, así que se vuelve a leer.
-- Aterrizar y salir no necesitan bloqueo.
+- **El bloqueo se suelta antes de responder**, también cuando se rechaza la operación. Las rutas de hoy se atienden en un solo hilo: si una petición esperase el bloqueo de otra que aún no ha terminado, se pararía el servidor entero.
+- Salir no necesita bloqueo. Aterrizar tampoco, pero comparte ruta con despegar y pasa por él: espera su turno y nunca se rechaza.
 
 SQLite no tiene bloqueo de filas. Solo se usa en desarrollo, con un proceso.
 
@@ -171,8 +172,8 @@ Cada paso es una rama y un PR, con sus pruebas:
 
 | Paso | Qué se entrega | Cubre | Estado |
 |---|---|---|---|
-| 1 | **Pruebas de lo que ya hace el servidor**, sin cambiar código | `CNL-1` a `CNL-7`, `CNL-10` | Construido, sin integrar |
-| 2 | **Servidor:** migración, tecnología, regla, bloqueo y rutas nuevas | `CNL-13`, `CNL-14`, `CNL-16`, `CNL-17`, `CNL-19`, `CNL-20`, `CNL-22` a `CNL-24`, `CNL-28`, `CNL-29` | Pendiente |
+| 1 | **Pruebas de lo que ya hace el servidor**, sin cambiar código | `CNL-1` a `CNL-7`, `CNL-10` | Integrado ([PR 23](https://github.com/whitegollum/PiarApp/pull/23)) |
+| 2 | **Servidor:** migración, tecnología, regla, bloqueo y rutas nuevas | `CNL-13`, `CNL-14`, `CNL-16`, `CNL-17`, `CNL-19`, `CNL-20`, `CNL-22` a `CNL-24`, `CNL-28`, `CNL-29` | Construido, sin integrar |
 | 3 | **Versión 2:** gafas, avisos, Inicio y datos de prueba | `CNL-8`, `CNL-9`, `CNL-11`, `CNL-12`, `CNL-14`, `CNL-15`, `CNL-18`, `CNL-20`, `CNL-21`, `CNL-25` a `CNL-28` | Pendiente |
 | 4 | **Frontal clásico**, y los canales en `FUNCTIONAL_SPECS.md` | Lo mismo que el 3, salvo `CNL-27`, en el clásico | Pendiente |
 

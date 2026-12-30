@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import IntegrityError
 
 import app.main as main
 from app.config import settings
@@ -213,12 +214,11 @@ def test_instalacion_desde_cero(bd_vacia):
 
 def test_recupera_una_instalacion_que_se_quedo_a_medias(bd_vacia):
     """La migración inicial antigua ya creaba sub_canal y la siguiente fallaba."""
-    # Aquella instalación es anterior a estas tablas, que crean migraciones posteriores
-    posteriores = {"sso_codigos", "camaras"}
-    Base.metadata.create_all(bd_vacia, tables=[t for t in Base.metadata.sorted_tables if t.name not in posteriores])
+    # No se parte de los modelos: ya tienen lo que añaden las migraciones posteriores
+    from alembic import command
+    command.upgrade(migrations.get_alembic_config(), "175a4cee737c")
     with bd_vacia.begin() as conexion:
-        conexion.exec_driver_sql("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
-        conexion.exec_driver_sql("INSERT INTO alembic_version VALUES ('0001_initial')")
+        conexion.exec_driver_sql("UPDATE alembic_version SET version_num = '0001_initial'")
     migrations.run_migrations()
     assert migrations.get_migration_state()["up_to_date"]
     assert diferencias_con_los_modelos(bd_vacia) == []
@@ -278,6 +278,31 @@ def test_el_origen_de_las_camaras_se_convierte_y_se_puede_deshacer(bd_vacia):
             fila = conexion.execute(text("SELECT activa, recogida_activa, url_recogida FROM camaras")).one()
         # Desactivada, no se recuerda si la recogida estaba activa: entonces tampoco funcionaba
         assert (bool(fila[0]), bool(fila[1]), fila[2]) == (activa, recogida and activa, url)
+
+
+def test_la_tecnologia_de_quien_ya_estaba_en_un_canal_queda_sin_conocer(bd_vacia):
+    """CNL-28: no se supone. Se puede deshacer sin perder las reservas."""
+    from alembic import command
+    config = migrations.get_alembic_config()
+    command.upgrade(config, "a4d86f1b3e57")
+    with bd_vacia.begin() as conexion:
+        conexion.exec_driver_sql("INSERT INTO usuarios (id, email, nombre_completo) VALUES (1, 'a@example.com', 'A')")
+        conexion.exec_driver_sql("INSERT INTO clubes (id, nombre, slug, creador_id) VALUES (1, 'A', 'a', 1)")
+        conexion.exec_driver_sql("INSERT INTO canal_ocupaciones (id, club_id, canal_numero, usuario_id, en_vuelo) VALUES (1, 1, 4, 1, true)")
+        conexion.exec_driver_sql("INSERT INTO invitado_sesiones (token, club_id, nombre, canal_numero, en_vuelo) VALUES ('t', 1, 'Eva', 5, false)")
+    command.upgrade(config, "c3f7a90e52d8")
+    for tabla, canal in (("canal_ocupaciones", 4), ("invitado_sesiones", 5)):
+        with bd_vacia.connect() as conexion:
+            assert conexion.execute(text(f"SELECT canal_numero, tecnologia FROM {tabla}")).one() == (canal, None)
+        with pytest.raises(IntegrityError), bd_vacia.begin() as conexion:
+            conexion.exec_driver_sql(f"UPDATE {tabla} SET tecnologia = 'otra'")
+        with bd_vacia.begin() as conexion:
+            conexion.exec_driver_sql(f"UPDATE {tabla} SET tecnologia = 'digital'")
+    command.downgrade(config, "a4d86f1b3e57")
+    for tabla, canal in (("canal_ocupaciones", 4), ("invitado_sesiones", 5)):
+        assert "tecnologia" not in {c["name"] for c in inspect(bd_vacia).get_columns(tabla)}
+        with bd_vacia.connect() as conexion:
+            assert conexion.execute(text(f"SELECT canal_numero FROM {tabla}")).scalar_one() == canal
 
 
 def test_las_migraciones_no_apagan_el_registro(bd_vacia):

@@ -51,6 +51,7 @@ DE_SOCIO = {
     ("POST", "/api/clubes/{club_id}/canales/{canal_numero}/ocupar"),
     ("POST", "/api/clubes/{club_id}/canales/{canal_numero}/liberar"),
     ("POST", "/api/clubes/{club_id}/canales/{canal_numero}/vuelo"),
+    ("POST", "/api/clubes/{club_id}/canales/tecnologia"),
     ("GET", "/api/clubes/{club_id}/qr-invitado"),
     ("GET", "/api/clubes/{club_id}/tareas-comunitarias"),
     ("GET", "/api/clubes/{club_id}/tareas-comunitarias/{tarea_id}"),

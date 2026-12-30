@@ -1,20 +1,8 @@
 """Schemas de Canales"""
-from pydantic import BaseModel, ConfigDict
-from typing import Optional
-from datetime import datetime
+from pydantic import BaseModel
+from typing import Literal, Optional
 
-
-class CanalOcupacionResponse(BaseModel):
-    """Respuesta de una ocupación de canal"""
-    id: int
-    club_id: int
-    canal_numero: int
-    usuario_id: int
-    en_vuelo: bool
-    created_at: Optional[datetime] = None
-    nombre_usuario: Optional[str] = None
-
-    model_config = ConfigDict(from_attributes=True)
+Tecnologia = Literal["analogico", "digital"]
 
 
 class CanalUsuario(BaseModel):
@@ -24,11 +12,18 @@ class CanalUsuario(BaseModel):
     en_vuelo: bool
     es_invitado: bool = False
     sub_canal: Optional[str] = None
+    tecnologia: Optional[Tecnologia] = None  # None: no se sabe
 
 
 class OcuparCanalRequest(BaseModel):
-    """Body opcional al ocupar un canal (subfrecuencia, p.ej. 'O4-5'/'O4-6')"""
+    """Body opcional al ocupar un canal: subfrecuencia ('O4-5'/'O4-6') y tecnología"""
     sub_canal: Optional[str] = None
+    tecnologia: Optional[Tecnologia] = None
+
+
+class TecnologiaRequest(BaseModel):
+    """Cambio de gafas estando en un canal"""
+    tecnologia: Tecnologia
 
 
 class CanalEstado(BaseModel):

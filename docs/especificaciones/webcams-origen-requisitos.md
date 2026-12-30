@@ -1,6 +1,6 @@
 # Origen de cada webcam: requisitos
 
-> **Fecha:** 2026-12-30 · **Estado:** borrador · **Prefijo:** `ORI` · **Siguiente paso:** aprobar estos requisitos y escribir el diseño
+> **Fecha:** 2026-12-30 · **Estado:** aprobado el 2026-12-30 · **Prefijo:** `ORI` · **Siguiente paso:** aprobar el [diseño técnico](webcams-origen-diseno-tecnico.md)
 
 Completa [webcams-requisitos.md](webcams-requisitos.md). Sigue habiendo **dos cámaras como máximo**.
 
@@ -64,7 +64,7 @@ Comprobado en el código el 2026-12-30, y en el VPS con los datos que dio la per
 
 ## Qué cambia de lo ya aprobado
 
-Al aprobar esto, se anota en [webcams-requisitos.md](webcams-requisitos.md):
+Anotado en [webcams-requisitos.md](webcams-requisitos.md):
 
 | Requisito | Cambio |
 |---|---|
@@ -104,10 +104,5 @@ Al aprobar esto, se anota en [webcams-requisitos.md](webcams-requisitos.md):
 |---|---|---|
 | D-1 | El límite sigue en dos cámaras | 2026-12-30 |
 | D-2 | En la aplicación se elige, para cada cámara, entre desactivada, FTP y HTTP | 2026-12-30 |
-
-## Decisiones pendientes
-
-| N.º | Pregunta | Propuesta | ¿Impide seguir? |
-|---|---|---|---|
-| P-1 | ¿Quién asigna una cámara libre a un club? | Solo un superadministrador (`ORI-11`, `ORI-12`). Después la gestiona el administrador del club | Se decide al aprobar |
-| P-2 | ¿Qué se hace con las fotos guardadas al cambiar de origen? | Conservarlas (`ORI-8`) | Se decide al aprobar |
+| D-3 | Solo un superadministrador asigna una cámara libre a un club. Después la gestiona el administrador del club | 2026-12-30 |
+| D-4 | Al cambiar de origen se conservan las fotos guardadas | 2026-12-30 |

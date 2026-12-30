@@ -132,7 +132,7 @@ Son vídeos MP4. Un GIF de 1.440 imágenes pesaría demasiado para un móvil. La
 - **Abrir una cámara a internet es un riesgo** para la propia cámara. Si se necesita entrar, es mejor la VPN.
 - **La cámara tiene que dar una foto JPEG por web** (`http` o `https`). Las direcciones `rtsp://` son de vídeo y no valen. Reolink ofrece fotos por web en muchos modelos; hay que comprobarlo en la E540. En la Ctronics no se sabe.
 - **Los datos son parecidos a los del FTP.** La imagen sale del ranchito como subida, que no tiene coste extra. La descarga se estima también en unos 0,5 GB al mes.
-- **Usar las dos vías a la vez en una cámara** funciona, porque solo se guarda una imagen por minuto, pero gasta el doble de datos.
+- **Usar las dos vías a la vez en una cámara** mezcla las fotos si son de dos cámaras distintas. `ORI-1` lo impide.
 - **El VPS visita la dirección que alguien escribe.** Hay que impedir que se use para llegar a la base de datos o a otros servicios internos.
 
 ### Encaje en PiarApp
@@ -160,8 +160,8 @@ Revisado en el código el 2026-12-30:
 
 ### Recogida por URL
 
-- **CAM-35** (P1). El administrador del club puede poner, cambiar y quitar la URL de recogida de cada cámara, y activar o parar la recogida, desde la versión 2 de PiarApp. Los socios no la ven ni la cambian.
-- **CAM-36** (P1). Con la recogida activa, una tarea programada descarga una imagen por minuto de cada cámara. Lo recogido pasa por las mismas comprobaciones, archivo, limpieza y animaciones que lo recibido por FTP.
+- **CAM-35** (P1). El administrador del club puede poner, cambiar y quitar la URL de recogida de cada cámara, y activar o parar la recogida, desde la versión 2 de PiarApp. Los socios no la ven ni la cambian. *Cambia con [`ORI`](webcams-origen-requisitos.md), aprobado el 2026-12-30: activar o parar pasa a ser elegir el origen de la cámara.*
+- **CAM-36** (P1). Con la recogida activa, una tarea programada descarga una imagen por minuto de cada cámara. Lo recogido pasa por las mismas comprobaciones, archivo, limpieza y animaciones que lo recibido por FTP. *Cambia con [`ORI`](webcams-origen-requisitos.md), aprobado el 2026-12-30: cada cámara usa una sola vía, FTP o HTTP.*
 - **CAM-37** (P1). Al configurar la URL se puede **probar**: PiarApp dice si obtiene una imagen válida o qué falla. La imagen no se enseña en la prueba, porque solo se obtiene por el endpoint de consulta.
 - **CAM-38** (P1). Se admiten direcciones `http` y `https`, sin clave, con la clave en la propia URL o con autenticación básica o *digest*.
 - **CAM-39** (P1). La URL se guarda cifrada, porque suele llevar la contraseña de la cámara. Una vez guardada, PiarApp solo enseña el nombre del servidor. No aparece completa en respuestas ni registros.
@@ -208,7 +208,7 @@ Revisado en el código el 2026-12-30:
 
 - **CAM-25** (P1). La imagen más reciente se entrega con la hora a la que llegó, para que se vea si es antigua.
 - ~~**CAM-26** (P2). Avisos a los administradores cuando una cámara se queda sin señal o vuelve.~~ Retirado el 2026-12-30: no se quieren esos avisos.
-- **CAM-27** (P2). Un administrador da de alta, edita y desactiva cámaras, y cambia su contraseña, desde PiarApp. En la primera versión puede hacerse a mano en el servidor.
+- **CAM-27** (P2). Un administrador da de alta, edita y desactiva cámaras, y cambia su contraseña, desde PiarApp. En la primera versión puede hacerse a mano en el servidor. *Cambia con [`ORI`](webcams-origen-requisitos.md), aprobado el 2026-12-30: asignar, renombrar y desactivar pasan a PiarApp; la contraseña del FTP sigue en el servidor.*
 - **CAM-28** (P1). Sin cámaras configuradas, PiarApp funciona como hoy.
 - **CAM-29** (P1). La descarga en la línea del ranchito se mantiene al mínimo: ver las cámaras en PiarApp no genera tráfico hacia ellas, y el servidor solo intercambia con ellas lo necesario para la subida o la recogida.
 

@@ -10,7 +10,7 @@ import logging
 import mimetypes
 
 from app.config import settings
-from app.utils.errores import ReglaIncumplida
+from app.utils.errores import Conflicto, ReglaIncumplida
 from app.utils.security import comprobar_clave_de_sesion
 
 # Configure logging
@@ -164,6 +164,11 @@ async def validation_exception_handler(request, exc: RequestValidationError):
 @app.exception_handler(ReglaIncumplida)
 async def regla_incumplida_handler(request, exc: ReglaIncumplida):
     return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+@app.exception_handler(Conflicto)
+async def conflicto_handler(request, exc: Conflicto):
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 
 @app.exception_handler(Exception)

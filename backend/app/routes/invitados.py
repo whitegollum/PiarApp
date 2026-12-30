@@ -8,11 +8,12 @@ from sqlalchemy.orm import Session
 from app.database.db import get_db
 from app.models.usuario import Usuario
 from app.models.club import Club
+from app.models.invitado import InvitadoSesion
 from app.dependencies import requiere_miembro
 from app.services.nombre_generator import generar_nombre_cerdo
 from app.services.canal_service import CanalService, TOTAL_CANALES
 from app.services.invitado_service import InvitadoService
-from app.schemas.canal import OcuparCanalRequest
+from app.schemas.canal import OcuparCanalRequest, TecnologiaRequest
 from app.schemas.invitado import (
     InvitadoUnirseRequest,
     InvitadoSesionResponse,
@@ -33,6 +34,17 @@ def _get_sesion_o_404(db: Session, token: str, club_id: int):
             detail="Sesión de invitado no encontrada o expirada",
         )
     return sesion
+
+
+def _panel_de(db: Session, sesion: InvitadoSesion) -> CanalesPanelInvitado:
+    panel = CanalService.obtener_panel(db, sesion.club_id)
+    return CanalesPanelInvitado(
+        canales=panel.canales,
+        mi_canal=sesion.canal_numero,
+        mi_sub_canal=sesion.sub_canal,
+        en_vuelo=sesion.en_vuelo,
+        mi_nombre=sesion.nombre,
+    )
 
 
 # ─── Endpoint para socios: obtener URL/token del QR ─────────────────────────
@@ -92,14 +104,7 @@ async def panel_canales_invitado(
 ):
     """Panel de canales para el invitado, incluye su estado personal."""
     sesion = _get_sesion_o_404(db, token, club_id)
-    panel = CanalService.obtener_panel(db, club_id)
-    return CanalesPanelInvitado(
-        canales=panel.canales,
-        mi_canal=sesion.canal_numero,
-        mi_sub_canal=sesion.sub_canal,
-        en_vuelo=sesion.en_vuelo,
-        mi_nombre=sesion.nombre,
-    )
+    return _panel_de(db, sesion)
 
 
 @router.post("/invitados/{token}/clubes/{club_id}/canales/{canal_numero}/ocupar", response_model=CanalesPanelInvitado)
@@ -115,18 +120,11 @@ async def ocupar_canal_invitado(
         raise HTTPException(status_code=400, detail=f"Canal debe estar entre 1 y {TOTAL_CANALES}")
 
     sesion = _get_sesion_o_404(db, token, club_id)
-    try:
-        sesion = InvitadoService.ocupar_canal(db, sesion, canal_numero, sub_canal=body.sub_canal if body else None)
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
-    panel = CanalService.obtener_panel(db, club_id)
-    return CanalesPanelInvitado(
-        canales=panel.canales,
-        mi_canal=sesion.canal_numero,
-        mi_sub_canal=sesion.sub_canal,
-        en_vuelo=sesion.en_vuelo,
-        mi_nombre=sesion.nombre,
+    body = body or OcuparCanalRequest()
+    sesion = InvitadoService.ocupar_canal(
+        db, sesion, canal_numero, sub_canal=body.sub_canal, tecnologia=body.tecnologia
     )
+    return _panel_de(db, sesion)
 
 
 @router.post("/invitados/{token}/clubes/{club_id}/liberar", response_model=CanalesPanelInvitado)
@@ -138,14 +136,7 @@ async def liberar_canal_invitado(
     """El invitado sale del canal que ocupa."""
     sesion = _get_sesion_o_404(db, token, club_id)
     sesion = InvitadoService.liberar_canal(db, sesion)
-    panel = CanalService.obtener_panel(db, club_id)
-    return CanalesPanelInvitado(
-        canales=panel.canales,
-        mi_canal=sesion.canal_numero,
-        mi_sub_canal=sesion.sub_canal,
-        en_vuelo=sesion.en_vuelo,
-        mi_nombre=sesion.nombre,
-    )
+    return _panel_de(db, sesion)
 
 
 @router.patch("/invitados/{token}/clubes/{club_id}/nombre", response_model=InvitadoSesionResponse)
@@ -186,16 +177,18 @@ async def toggle_vuelo_invitado(
 ):
     """Toggle del estado de vuelo del invitado."""
     sesion = _get_sesion_o_404(db, token, club_id)
-    try:
-        sesion = InvitadoService.toggle_vuelo(db, sesion)
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    sesion = InvitadoService.toggle_vuelo(db, sesion)
+    return _panel_de(db, sesion)
 
-    panel = CanalService.obtener_panel(db, club_id)
-    return CanalesPanelInvitado(
-        canales=panel.canales,
-        mi_canal=sesion.canal_numero,
-        mi_sub_canal=sesion.sub_canal,
-        en_vuelo=sesion.en_vuelo,
-        mi_nombre=sesion.nombre,
-    )
+
+@router.post("/invitados/{token}/clubes/{club_id}/tecnologia", response_model=CanalesPanelInvitado)
+def cambiar_tecnologia_invitado(
+    token: str,
+    club_id: int,
+    body: TecnologiaRequest,
+    db: Session = Depends(get_db),
+):
+    """El invitado cambia de gafas analógicas a digitales, o al revés, sin salir del canal."""
+    sesion = _get_sesion_o_404(db, token, club_id)
+    sesion = InvitadoService.cambiar_tecnologia(db, sesion, body.tecnologia)
+    return _panel_de(db, sesion)

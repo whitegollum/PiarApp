@@ -17,7 +17,8 @@ clave=$(docker compose run --rm alta 1 | sed -n 's/^Contraseña: *//p')
 # Linux usa también estos puertos para conexiones salientes. Reservarlos no libera los que ya estén en uso
 sudo sysctl -w net.ipv4.ip_local_reserved_ports=50000-50019
 for intento in 1 2 3 4 5 6; do
-  docker compose up -d --wait ftp && break
+  # Si un arranque falla por un puerto ocupado, Docker puede volver a arrancar ese contenedor sin publicarlos
+  docker compose up -d --wait --force-recreate ftp && break
   [ "$intento" -lt 6 ] || fallo "el contenedor no arranca"
   sleep 15
 done

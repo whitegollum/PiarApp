@@ -24,7 +24,8 @@
 | Gafas | `frontend-v2/src/lib/fpv.ts`, `frontend/src/utils/fpvSystems.ts` | Siete sistemas, cada uno con su tecnología |
 | Avisos | `frontend-v2/src/lib/canales.ts`, `frontend/src/utils/interferencias.ts` (nuevo) | Funciones puras: qué canales interfieren y con quién |
 | Pantallas de la versión 2 | `components/PanelCanales.tsx`, `components/Club.tsx`, `pages/Invitado.tsx`, `pages/Inicio.tsx` | Avisos, elección de gafas y despegue |
-| Pantallas del clásico | `pages/ClubCanales.tsx`, `pages/ClubCanalesInvitado.tsx`, `components/TablaFrecuenciasModal.tsx`, y sus servicios | Lo mismo |
+| Pantallas del clásico | `components/PanelCanales.tsx` (nuevo, común a `pages/ClubCanales.tsx` y `pages/ClubCanalesInvitado.tsx`), `components/TablaFrecuenciasModal.tsx`, y sus servicios | Lo mismo |
+| Resumen del club, en el clásico | `pages/ClubDetail.tsx` | Su botón **A volar** sigue la misma regla y dice por qué no se puede despegar |
 
 ## Base de datos
 
@@ -174,8 +175,8 @@ Cada paso es una rama y un PR, con sus pruebas:
 |---|---|---|---|
 | 1 | **Pruebas de lo que ya hace el servidor**, sin cambiar código | `CNL-1` a `CNL-7`, `CNL-10` | Integrado ([PR 23](https://github.com/whitegollum/PiarApp/pull/23)) |
 | 2 | **Servidor:** migración, tecnología, regla, bloqueo y rutas nuevas | `CNL-13`, `CNL-14`, `CNL-16`, `CNL-17`, `CNL-19`, `CNL-20`, `CNL-22` a `CNL-24`, `CNL-28`, `CNL-29` | Integrado ([PR 27](https://github.com/whitegollum/PiarApp/pull/27)) |
-| 3 | **Versión 2:** gafas, avisos, Inicio y datos de prueba | `CNL-8`, `CNL-9`, `CNL-11`, `CNL-12`, `CNL-14`, `CNL-15`, `CNL-18`, `CNL-20`, `CNL-21`, `CNL-25` a `CNL-28` | Construido, sin integrar |
-| 4 | **Frontal clásico**, y los canales en `FUNCTIONAL_SPECS.md` | Lo mismo que el 3, salvo `CNL-27`, en el clásico | Pendiente |
+| 3 | **Versión 2:** gafas, avisos, Inicio y datos de prueba | `CNL-8`, `CNL-9`, `CNL-11`, `CNL-12`, `CNL-14`, `CNL-15`, `CNL-18`, `CNL-20`, `CNL-21`, `CNL-25` a `CNL-28` | Integrado ([PR 28](https://github.com/whitegollum/PiarApp/pull/28)) |
+| 4 | **Frontal clásico**, y los canales en `FUNCTIONAL_SPECS.md` | Lo mismo que el 3, salvo `CNL-27`, en el clásico | Construido, sin integrar |
 
 **Pruebas:**
 

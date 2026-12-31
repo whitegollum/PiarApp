@@ -1,7 +1,7 @@
 /**
  * Servicio de Invitados - Acceso por QR sin autenticación
  */
-import { CanalesPanel } from './canalesService'
+import { CanalesPanel, Tecnologia } from './canalesService'
 
 const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api'
 
@@ -75,14 +75,20 @@ export const InvitadosService = {
   obtenerPanel: (token: string, clubId: number): Promise<CanalesPanelInvitado> =>
     apiFetch<CanalesPanelInvitado>(`/invitados/${token}/clubes/${clubId}/canales`),
 
-  ocuparCanal: (token: string, clubId: number, canalNumero: number, subCanal?: string | null): Promise<CanalesPanelInvitado> =>
+  ocuparCanal: (token: string, clubId: number, canalNumero: number, subCanal: string | null, tecnologia: Tecnologia): Promise<CanalesPanelInvitado> =>
     apiFetch<CanalesPanelInvitado>(
       `/invitados/${token}/clubes/${clubId}/canales/${canalNumero}/ocupar`,
       {
         method: 'POST',
-        body: subCanal ? JSON.stringify({ sub_canal: subCanal }) : undefined,
+        body: JSON.stringify({ sub_canal: subCanal, tecnologia }),
       },
     ),
+
+  cambiarTecnologia: (token: string, clubId: number, tecnologia: Tecnologia): Promise<CanalesPanelInvitado> =>
+    apiFetch<CanalesPanelInvitado>(`/invitados/${token}/clubes/${clubId}/tecnologia`, {
+      method: 'POST',
+      body: JSON.stringify({ tecnologia }),
+    }),
 
   liberarCanal: (token: string, clubId: number): Promise<CanalesPanelInvitado> =>
     apiFetch<CanalesPanelInvitado>(`/invitados/${token}/clubes/${clubId}/liberar`, {

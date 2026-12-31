@@ -11,6 +11,9 @@ import { ProductoService } from '../services/productoService'
 import { affiliateUrl } from '../utils/affiliate'
 import { useClubRole } from '../hooks/useClubRole'
 import { CanalesService, CanalesPanel } from '../services/canalesService'
+import { useGafas } from '../hooks/useGafas'
+import { SIN_ELEGIR } from '../utils/fpvSystems'
+import { miCanal as buscarMiCanal, textoImpide } from '../utils/interferencias'
 import {
   Home, Users, Newspaper, Calendar, ShoppingCart, Wrench,
   Radio, Key, Sparkles, Siren, Star, ShoppingBag, PlaneLanding, Plane, Trophy, Medal,
@@ -206,6 +209,8 @@ export default function ClubDetail() {
     cargarDatos()
   }, [clubId, usuario, navigate])
 
+  const [gafas] = useGafas()
+
   // Polling de canales cada 5 segundos
   useEffect(() => {
     if (!clubId) return
@@ -309,9 +314,11 @@ export default function ClubDetail() {
   }
 
   // Derived data for resumen tab
-  const miCanal = canalPanel?.canales.find(c => c.usuarios.some(u => u.usuario_id === usuario?.id))
-  const yoVolando = miCanal?.usuarios.some(u => u.usuario_id === usuario?.id && u.en_vuelo) ?? false
-  const otroVolando = (miCanal?.en_vuelo && !yoVolando) ?? false
+  const mio = canalPanel && buscarMiCanal(canalPanel.canales, u => !u.es_invitado && u.usuario_id === usuario.id)
+  const miCanal = canalPanel?.canales.find(c => c.canal_numero === mio?.canal)
+  const yoVolando = mio?.volando ?? false
+  // También quien vuela en un canal vecino con la otra tecnología
+  const otroVolando = !!mio?.impiden.length
   const pilotsEnVuelo = miCanal?.usuarios.filter(u => u.en_vuelo).length ?? 0
   const miRanking = ranking.find(e => e.usuario_id === usuario?.id)
   const ahora = new Date()
@@ -439,9 +446,9 @@ export default function ClubDetail() {
                       </div>
                     )}
 
-                    {otroVolando && (
+                    {mio && otroVolando && (
                       <div className="hero-safety-alert hero-safety-critical">
-                        <Siren size={14} /> {miCanal?.piloto_volando} está volando — NO volar
+                        <Siren size={14} /> {mio.impiden.map(i => textoImpide(i, mio, gafas ?? SIN_ELEGIR)).join(' ')} {yoVolando ? 'Aterriza cuanto antes.' : 'No despegues.'}
                       </div>
                     )}
 
@@ -454,12 +461,12 @@ export default function ClubDetail() {
                       {miCanal && (
                         <button
                           className={`btn-avolar${yoVolando ? ' btn-aterrizar' : ''}`}
-                          disabled={otroVolando}
+                          disabled={otroVolando && !yoVolando}
                           onClick={() => {
                             if (!clubId || !miCanal) return
                             CanalesService.toggleVuelo(parseInt(clubId), miCanal.canal_numero)
                               .then(setCanalPanel)
-                              .catch(() => {})
+                              .catch((err: any) => alert(err.message || 'Error al cambiar estado de vuelo'))
                           }}
                         >
                           {yoVolando ? <><PlaneLanding size={15} /> Aterrizar</> : <><Plane size={15} /> A volar</>}

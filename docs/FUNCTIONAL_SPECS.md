@@ -1113,6 +1113,31 @@ La puesta en marcha está en [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ---
 
+## 1.15 Canales de vuelo
+
+Cada club tiene ocho canales de vídeo, numerados por frecuencia como los de RaceBand (R1 a R8). Los pilotos entran en uno para que los demás los vean, y marcan cuándo despegan y aterrizan. El panel se actualiza cada 5 segundos.
+
+- **Quién:** los socios activos, con su cuenta, y los invitados, con el pase del QR, que solo vale para ese club. Funciona igual en la versión 2 y en el frontal clásico.
+- **Gafas:** cada piloto elige las suyas y ve los canales con los nombres y las frecuencias de ese sistema. Hay siete: Analógico, DJI O4 (Race), HDZero, DJI Vista / Air Unit, DJI O3, DJI O4 y Walksnail. Sin elegirlas no se puede entrar en un canal. Se guardan en el dispositivo.
+- **Turnos:** varios pilotos pueden estar en el mismo canal, pero solo uno en el aire. O4-5 y O4-6, de DJI O4, son dos frecuencias del canal 5 y se usan a la vez.
+
+**Interferencias entre analógicos y digitales.** Todas las gafas son digitales salvo Analógico. Un analógico y un digital se interfieren si sus canales son vecinos, es decir, si sus números se diferencian en 1:
+
+| Situación | Qué pasa |
+|---|---|
+| Alguien de la otra tecnología está en un canal vecino | El canal se ve ocupado y dice con quién interfiere. Se puede entrar |
+| Además, está volando | No se puede despegar. Aterrizar se puede siempre |
+| No se sabe la tecnología de alguno de los dos, porque entró con una versión antigua | Avisa de una posible interferencia y deja despegar |
+| Los dos son analógicos, o los dos digitales | Nada |
+
+- **Quién decide:** el servidor, al despegar. Si lo rechaza, dice quién vuela y en qué canal.
+- **Cambio de gafas dentro de un canal:** los demás lo ven en la siguiente actualización. En vuelo no se puede pasar de analógico a digital, ni al revés.
+- **Vaciado:** a diario se vacían los canales de los socios y se borran los pases de invitado con más de 24 horas sin actividad. La tecnología se borra al salir del canal.
+
+Los requisitos están en [canales-requisitos.md](especificaciones/canales-requisitos.md).
+
+---
+
 ## 8.0 Tareas Comunitarias con Ranking y Premios
 
 ### Descripción General
